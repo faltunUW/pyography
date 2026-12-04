@@ -1,0 +1,165 @@
+# Troubleshooting
+
+Every error we've hit in this project: what it looked like, what caused it, and how we fixed it.
+**Before debugging anything, search this file** (`Ctrl+F`) for a few words of the error message.
+
+---
+
+## First, a quick checklist
+
+Most errors are found faster by asking these questions, in order:
+
+1. **Which folder am I in?** Read the terminal prompt. It must end in `01-pyography>`. If it doesn't, `uv`
+   can't find the project (see [E-002](#e-002--failed-to-spawn-pytest--program-not-found)).
+2. **Which layer is complaining?** The error's wording tells you who raised it:
+   | Wording looks like | Layer | Usually means |
+   |---|---|---|
+   | `is not recognized as the name of a cmdlet`, `CommandNotFoundException` | **PowerShell** | Typo in a command, or the program isn't installed |
+   | `error: Failed to spawn`, `No pyproject.toml found` | **uv** | Wrong folder, or the tool isn't in the environment |
+   | `Traceback (most recent call last)`, `...Error:` | **Python** | A problem in the code being run |
+   | `ERROR collecting`, `FAILED`, `assert` | **pytest** | A test couldn't load, or a check failed |
+   | A rule code like `E501`, `I001`, `F401` | **ruff** | Style or lint rule broken; look the code up at [docs.astral.sh/ruff/rules](https://docs.astral.sh/ruff/rules/) |
+   | `fatal:`, `rejected`, `LF will be replaced` | **git** | Version control |
+3. **Read Python tracebacks from the bottom up.** The last line is the exception. Then find the lowest frame
+   in *our* files (`src\` or `tests\`), skipping standard-library paths like `...\Python313\Lib\...`.
+4. **Did it work before?** If yes, ask what changed since then: `git diff` shows it.
+
+---
+
+## Index
+
+| ID | Error text (search for this) | Layer | Step |
+|---|---|---|---|
+| [E-001](#e-001--uw-is-not-recognized) | `'uw' is not recognized` · `CommandNotFoundException` | PowerShell | 1 |
+| [E-002](#e-002--failed-to-spawn-pytest--program-not-found) | `Failed to spawn: pytest` · `program not found` | uv | 1 |
+| [E-003](#e-003--vs-code--run-button-fails-on-a-package-file) | `NativeCommandFailed` · `ApplicationFailedException` | VS Code | 1 |
+| [E-004](#e-004--packagenotfounderror-during-test-collection) | `PackageNotFoundError` · `collected 0 items / 1 error` | Python / pytest | 1 |
+| [E-005](#e-005--ruff-e501-line-too-long) | `E501 Line too long` | ruff | 1 |
+| [E-006](#e-006--ruff-format-flags-a-markdown-file) | `ruff format --check` · `.md` · `would be reformatted` | ruff | 1 |
+| [N-001](#n-001--lf-will-be-replaced-by-crlf) | `LF will be replaced by CRLF` | git | 1 |
+| [N-002](#n-002--resolved-19-packages--checked-17-packages) | `Resolved 19 packages` · `Checked 17 packages` | uv | 1 |
+
+**E-** entries are real errors. **N-** entries are messages that look alarming but aren't problems.
+
+---
+
+## Errors
+
+### E-001 · `uw` is not recognized
+- **Date / who:** 2026-11-24 · user · Step 1, Task A
+- **Symptom:**
+  ```
+  uw : The term 'uw' is not recognized as the name of a cmdlet, function, script file, or operable program.
+      + FullyQualifiedErrorId : CommandNotFoundException
+  ```
+- **Layer:** PowerShell. Python never ran.
+- **Cause:** a typo, `uw` instead of `uv`. PowerShell looked for a program called `uw` and found none.
+- **Fix:** retype the command correctly.
+- **Prevent:** press `↑` to recall the last command and edit it instead of retyping. Press `Tab` to
+  autocomplete program and file names.
+
+### E-002 · `Failed to spawn: pytest` / `program not found`
+- **Date / who:** 2026-11-24 · user · Step 1, Task B
+- **Symptom:**
+  ```
+  PS C:\Users\Gamer Faruk\AppData\Local\Programs\Microsoft VS Code> uv run pytest
+  error: Failed to spawn: `pytest`
+    Caused by: program not found
+  ```
+- **Layer:** uv. Our code never ran.
+- **Cause:** the VS Code terminal was open in **VS Code's install folder**, not the project. `uv run` looks for
+  `pyproject.toml` in the current folder and the folders above it. It found none, so there was no project
+  environment, and therefore no pytest.
+- **Fix:** open the project folder in VS Code (**File → Open Folder… → `01-pyography`**) and open a new
+  terminal. As a quick alternative, run
+  `cd "C:\Users\Gamer Faruk\Desktop\Claude\Projects\01-pyography"`.
+- **Prevent:** always check that the prompt ends in `01-pyography>` before running `uv` commands.
+
+### E-003 · VS Code ▷ Run button fails on a package file
+- **Date / who:** 2026-11-24 · user · Step 1, Task B
+- **Symptom:** clicking ▷ in VS Code on `src/pyography/__init__.py` printed:
+  ```
+  & 'C:\Users\Gamer Faruk\.local\bin\python3.14.exe' 'c:/.../src/pyography/__init__.py'
+      + CategoryInfo          : ResourceUnavailable: (:) [], ApplicationFailedException
+      + FullyQualifiedErrorId : NativeCommandFailed
+  ```
+- **Layer:** VS Code / PowerShell.
+- **Cause:** the Run button runs the open file as a standalone script, and it used a **different Python**
+  (3.14 from `~\.local\bin`), not the project's `.venv`. Package files like `__init__.py` aren't meant to be
+  run on their own. *Not investigated further:* why that particular Python failed to start.
+- **Fix:** don't use ▷ for this project. Run things through `uv run …` in a terminal opened in the project
+  folder.
+- **Prevent:** with the project folder open, press `Ctrl+Shift+P` → **Python: Select Interpreter** → pick the
+  one in `.venv`. VS Code then uses the same Python as `uv run`.
+
+### E-004 · `PackageNotFoundError` during test collection
+- **Date / who:** 2026-11-24 · user · Step 1, Task B1 (a bug planted on purpose)
+- **Symptom:**
+  ```
+  collected 0 items / 1 error
+  ImportError while importing test module '...\tests\test_package.py'.
+  src\pyography\__init__.py:10: in <module>
+      __version__ = version("pyograpy")
+  ...
+      raise PackageNotFoundError(name)
+  ```
+- **Layer:** Python's standard library (`importlib.metadata`) raised it; pytest reported it.
+- **Cause:** `version("pyograpy")` asked for the metadata of a package named `pyograpy`, which isn't
+  installed. The real name is `pyography`.
+- **How to read it:** the bottom line gives the exception (`PackageNotFoundError`). The lowest frame in our
+  code is `src\pyography\__init__.py:10`, so that's where the bug is. `collected 0 items` means the crash
+  happened while pytest was *loading* the test file, before any test ran. The `StopIteration` above it is a
+  chained exception from inside the library; the last exception is the meaningful one.
+- **Fix:** correct the name to `version("pyography")`.
+
+### E-005 · ruff `E501 Line too long`
+- **Date / who:** 2026-11-23 · Claude · Step 1, scaffold
+- **Symptom:** `E501 Line too long (102 > 100)` at `src\pyography\__init__.py:1:101`
+- **Layer:** ruff.
+- **Cause:** the docstring's first line was 102 characters long. We set the limit to 100 in `pyproject.toml`
+  (`line-length = 100`).
+- **Fix:** shorten or wrap the line. `ruff format` wraps code automatically, but it never rewrites the text
+  inside strings or docstrings, so those you shorten by hand.
+
+### E-006 · `ruff format` flags a Markdown file
+- **Date / who:** 2026-11-23 · Claude · Step 1, scaffold
+- **Symptom:** `uv run ruff format --check .` reported `docs\WALKTHROUGH.md` *would be reformatted*.
+- **Layer:** ruff.
+- **Cause:** this version of ruff also formats **Python code blocks inside Markdown files**. A code example was
+  missing the blank line that's expected after imports.
+- **Fix:** add the blank line, or run `uv run ruff format .` to fix it automatically.
+- **Prevent:** write code examples in docs the same way as real code.
+
+---
+
+## Not actually errors
+
+### N-001 · `LF will be replaced by CRLF`
+- **Seen:** on every `git add` / `git commit` on Windows.
+- **Meaning:** Windows and Linux end lines differently (`CRLF` vs `LF`). Your git is set to convert line
+  endings automatically (`core.autocrlf`). Files are stored with `LF` in the repo, so CI on Linux is fine.
+- **Action:** none needed. It could be silenced later with a `.gitattributes` file.
+
+### N-002 · `Resolved 19 packages` / `Checked 17 packages`
+- **Seen:** `uv sync`, Step 1, Task A.
+- **Meaning:** the lockfile has **two versions** each of NumPy and PyProj, one set for Python 3.11
+  (`numpy 2.4.6`, `pyproj 3.7.2`) and one for 3.12 and newer (`numpy 2.5.5`, `pyproj 3.8.0`), because their
+  newest releases dropped 3.11. uv planned for every supported Python (19) but installed only the 17 your
+  Python 3.13 needs.
+- **Action:** none. This is uv working as intended (see DECISIONS D-12 and D-14).
+
+---
+
+## Template for new entries
+
+Copy this, give it the next number, and add a row to the index.
+
+```markdown
+### E-0XX · <short name, ideally the key error words>
+- **Date / who:** YYYY-MM-DD · user or Claude · Step N
+- **Symptom:** (paste the key lines of the error, exactly)
+- **Layer:** PowerShell / uv / Python / pytest / ruff / git / VS Code / GitHub
+- **Cause:** (why it happened)
+- **Fix:** (what made it go away)
+- **Prevent:** (how to avoid it next time, if there's a way)
+```

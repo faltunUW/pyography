@@ -9,6 +9,7 @@ It holds every settled decision and the remaining open questions.
 - **Learning mode.** Claude writes the main code; the user studies it to learn. Build one step at a time and let the user study each step before continuing.
 - **Hands-on loop (set 2026-11-23).** Every step follows `docs/PLAN.md` §5: the user predicts the approach first, writes some of the tests from English descriptions, runs `uv run pytest` / `uv run ruff check .` in their own terminal, finds one planted bug, and answers a quiz that includes an "explain this line" question. Don't run the user's hands-on commands for them, and don't write the tests they're assigned.
 - **Ask in small rounds.** Do not dump every open question at once.
+- **Error log (set 2026-12-03).** Every error or confusing message hit in this project, by the user or by Claude, gets an entry in `docs/TROUBLESHOOTING.md` (symptom, layer, cause, fix, prevention), plus an index row. When an error appears, search that file first; if it's already there, point the user to the entry.
 - **Document as you go.** Keep `docs/DECISIONS.md` and `docs/JOURNAL.md` current so the process can be pushed to GitHub and reused for job interviews.
 - Before the first push, confirm `gh auth status` shows the user logged in.
 

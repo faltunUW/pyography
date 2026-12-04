@@ -115,3 +115,9 @@ Questions Q17–Q32 refer to the planning rounds in [`PLAN.md`](PLAN.md).
 - **Why:** Reading good code builds understanding, but not the ability to write it. Writing tests and fixing
   a real failing test build that skill at low risk, and they fit the 10–15 hour budget.
 - **Changed from:** the original loop, where Claude builds and the user studies and takes a quiz.
+
+### D-20 · Keep an error log in `docs/TROUBLESHOOTING.md` (2026-12-03)
+- **Decision:** Every error, whether the user's or Claude's, is logged with its exact symptom, the layer that
+  raised it, the cause, the fix and how to prevent it. A quick debugging checklist sits at the top.
+- **Why:** The same mistakes come back (wrong folder, typos, a confusing traceback). A searchable log turns
+  each one into a reusable fix. It also gives concrete debugging stories for interviews.
