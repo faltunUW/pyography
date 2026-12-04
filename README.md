@@ -26,7 +26,7 @@ Requires [uv](https://docs.astral.sh/uv/) and Python 3.11 or newer.
 
 ```bash
 uv sync                 # create .venv and install the package plus dev tools
-uv run pytest           # run the tests
+uv run python -m pytest # run the tests
 uv run ruff check .     # lint
 uv run ruff format .    # format
 ```

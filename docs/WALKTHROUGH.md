@@ -122,9 +122,14 @@ hints on every function, users get autocomplete and type checking for free.
 
 ```powershell
 uv sync                  # install or refresh the environment from uv.lock
-uv run pytest            # run the tests inside that environment
+uv run python -m pytest  # run the tests inside that environment
 uv run ruff check .      # lint
 uv run ruff format .     # auto-format
 ```
 
 `uv run` always uses the project's `.venv`, so you never need to "activate" anything.
+
+**Why `python -m pytest` and not just `pytest`?** On this Windows PC, Smart App Control blocks the unsigned
+`pytest.exe` launcher in `.venv\Scripts`. `python -m pytest` asks the signed `python.exe` to run the pytest
+module instead, so it runs the same tests without the blocked launcher. See
+[TROUBLESHOOTING E-007](TROUBLESHOOTING.md#e-007--an-application-control-policy-has-blocked-this-file).

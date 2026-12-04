@@ -101,7 +101,7 @@ Each step follows the same hands-on loop (settled Q17–Q19, extended by Q33 on 
 1. **Predict.** Before Claude builds, the user describes in plain words how they would approach the step.
 2. **Build.** Claude writes the code and the `WALKTHROUGH.md` section, and compares the result with the prediction.
 3. **Write tests.** Claude describes some test cases in English; the user writes them as pytest code.
-4. **Run.** The user runs `uv run pytest` and `uv run ruff check .` in their own terminal.
+4. **Run.** The user runs `uv run python -m pytest` and `uv run ruff check .` in their own terminal.
 5. **Find the bug.** Claude breaks one thing on purpose; the user finds and fixes it with a failing test.
 6. **Quiz.** 3–5 interview-style questions in `JOURNAL.md`, including one "explain this line in your own words";
    Claude gives feedback.

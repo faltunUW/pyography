@@ -20,6 +20,7 @@ Most errors are found faster by asking these questions, in order:
    | `ERROR collecting`, `FAILED`, `assert` | **pytest** | A test couldn't load, or a check failed |
    | A rule code like `E501`, `I001`, `F401` | **ruff** | Style or lint rule broken; look the code up at [docs.astral.sh/ruff/rules](https://docs.astral.sh/ruff/rules/) |
    | `fatal:`, `rejected`, `LF will be replaced` | **git** | Version control |
+   | `Application Control policy has blocked this file`, `os error 4551` | **Windows security** | Smart App Control blocked an unsigned `.exe` (see E-007) |
 3. **Read Python tracebacks from the bottom up.** The last line is the exception. Then find the lowest frame
    in *our* files (`src\` or `tests\`), skipping standard-library paths like `...\Python313\Lib\...`.
 4. **Did it work before?** If yes, ask what changed since then: `git diff` shows it.
@@ -36,6 +37,7 @@ Most errors are found faster by asking these questions, in order:
 | [E-004](#e-004--packagenotfounderror-during-test-collection) | `PackageNotFoundError` · `collected 0 items / 1 error` | Python / pytest | 1 |
 | [E-005](#e-005--ruff-e501-line-too-long) | `E501 Line too long` | ruff | 1 |
 | [E-006](#e-006--ruff-format-flags-a-markdown-file) | `ruff format --check` · `.md` · `would be reformatted` | ruff | 1 |
+| [E-007](#e-007--an-application-control-policy-has-blocked-this-file) | `Application Control policy has blocked this file` · `os error 4551` | Windows security | 1 |
 | [N-001](#n-001--lf-will-be-replaced-by-crlf) | `LF will be replaced by CRLF` | git | 1 |
 | [N-002](#n-002--resolved-19-packages--checked-17-packages) | `Resolved 19 packages` · `Checked 17 packages` | uv | 1 |
 
@@ -86,7 +88,9 @@ Most errors are found faster by asking these questions, in order:
 - **Layer:** VS Code / PowerShell.
 - **Cause:** the Run button runs the open file as a standalone script, and it used a **different Python**
   (3.14 from `~\.local\bin`), not the project's `.venv`. Package files like `__init__.py` aren't meant to be
-  run on their own. *Not investigated further:* why that particular Python failed to start.
+  run on their own. **Root cause, found 2026-12-03:** Windows Smart App Control blocked that Python launcher
+  (`~\.local\bin\python3.14.exe`, an unsigned shim). The Code Integrity log shows the block at the same time.
+  Same root cause as [E-007](#e-007--an-application-control-policy-has-blocked-this-file).
 - **Fix:** don't use ▷ for this project. Run things through `uv run …` in a terminal opened in the project
   folder.
 - **Prevent:** with the project folder open, press `Ctrl+Shift+P` → **Python: Select Interpreter** → pick the
@@ -136,6 +140,33 @@ Most errors are found faster by asking these questions, in order:
   missing the blank line that's expected after imports.
 - **Fix:** add the blank line, or run `uv run ruff format .` to fix it automatically.
 - **Prevent:** write code examples in docs the same way as real code.
+
+### E-007 · `An Application Control policy has blocked this file`
+- **Date / who:** 2026-12-03 · user (reproduced by Claude) · Step 1, Task B1
+- **Symptom:**
+  ```
+  uv run pytest
+  error: Failed to spawn: `pytest`
+    Caused by: An Application Control policy has blocked this file. (os error 4551)
+  ```
+- **Layer:** Windows security (**Smart App Control**). Python and uv are fine.
+- **Cause:** Smart App Control is **on** on this PC. It blocks programs that aren't digitally signed and that
+  Microsoft doesn't recognize. `uv run pytest` starts `.venv\Scripts\pytest.exe`, a small launcher that uv
+  generated on this machine, so it has no signature and gets blocked. The block shows up in
+  **Event Viewer → Applications and Services Logs → Microsoft → Windows → CodeIntegrity → Operational**
+  (event 3033: *"did not meet the Enterprise signing level requirements"*). It worked on 2026-11-24 and was
+  blocked from 2026-12-03, so these checks can change over time.
+- **Fix:** start pytest through Python itself, which **is** signed:
+  ```powershell
+  uv run python -m pytest
+  ```
+  `python -m pytest` means "Python, run the pytest module". It runs the same tests with the same output.
+- **Prevent:** for every Python tool in this project, use the `python -m <tool>` form instead of the tool's
+  `.exe`, for example `uv run python -m pytest` now and `uv run python -m mkdocs` in step 10. `uv run ruff`
+  still worked on 2026-12-03. If it's ever blocked, use `uv run python -m ruff check .`.
+- **Don't** turn Smart App Control off to fix this. It protects the whole PC, and on many Windows 11 versions
+  it can't be turned back on without resetting Windows.
+- **CI is unaffected:** GitHub Actions runs on Linux, which has no Smart App Control.
 
 ---
 
