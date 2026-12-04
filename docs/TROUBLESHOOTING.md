@@ -91,6 +91,9 @@ Most errors are found faster by asking these questions, in order:
   folder.
 - **Prevent:** with the project folder open, press `Ctrl+Shift+P` → **Python: Select Interpreter** → pick the
   one in `.venv`. VS Code then uses the same Python as `uv run`.
+- **Confirmed 2026-12-03:** with the `.venv` interpreter selected, ▷ starts correctly. VS Code activates the
+  venv (`(pyography)` appears in the prompt) and runs `.venv\Scripts\python.exe`. Still prefer
+  `uv run pytest` for checks: ▷ runs one file as a script, not the tests.
 
 ### E-004 · `PackageNotFoundError` during test collection
 - **Date / who:** 2026-11-24 · user · Step 1, Task B1 (a bug planted on purpose)
@@ -110,6 +113,10 @@ Most errors are found faster by asking these questions, in order:
   code is `src\pyography\__init__.py:10`, so that's where the bug is. `collected 0 items` means the crash
   happened while pytest was *loading* the test file, before any test ran. The `StopIteration` above it is a
   chained exception from inside the library; the last exception is the meaningful one.
+- **Same error, plain-Python version** (2026-12-03, running the file with ▷ instead of pytest): no pytest
+  wrapper, just Python's own traceback, ending in
+  `importlib.metadata.PackageNotFoundError: No package metadata was found for pyograpy`. It's read the same
+  way: last line = exception, lowest frame in our files = `__init__.py`, line 10.
 - **Fix:** correct the name to `version("pyography")`.
 
 ### E-005 · ruff `E501 Line too long`
