@@ -121,3 +121,34 @@ Questions Q17–Q32 refer to the planning rounds in [`PLAN.md`](PLAN.md).
   raised it, the cause, the fix and how to prevent it. A quick debugging checklist sits at the top.
 - **Why:** The same mistakes come back (wrong folder, typos, a confusing traceback). A searchable log turns
   each one into a reusable fix. It also gives concrete debugging stories for interviews.
+
+### D-21 · `to_crs(geoms, dst, src=None)` takes geometries, not raw coordinates (step 2, 2026-12-03)
+- **Decision:** It accepts a GeoDataFrame, a GeoSeries or a single Shapely geometry, and returns the same type.
+  `src` comes last and is optional, because GeoPandas objects already carry their CRS. A plain geometry has
+  none, so it needs `src`, and a missing source CRS raises `ValueError`. Geometry coordinates are always
+  x = longitude, y = latitude.
+- **Why:** The plan said "coordinates or a GeoDataFrame" but never said what shape the coordinates take.
+  Passing x/y arrays would clash with the lat/lon rule (D-03), because projected coordinates are
+  easting/northing, not lat/lon. Shapely geometries make the x/y meaning explicit.
+- **Changed from:** the planned order `to_crs(geoms, src, dst)`.
+- **Made by:** Claude, while the user chose to skip the step 2 prediction. Open to change.
+
+### D-22 · `validate_coords` returns the cleaned arrays (step 2, 2026-12-03)
+- **Decision:** It returns `(lat, lon)` as float64 NumPy arrays of the same shape, instead of returning nothing.
+- **Why:** "Parse, don't validate": the other functions call it once and receive input that is guaranteed
+  clean and in the right type, so none of them repeat the conversion. (Returning a tuple is fine; D-03 is
+  about inputs.)
+
+### D-23 · Exact edge-case rules written into the contracts (step 2, 2026-12-03)
+- `utm_crs_for` returns an **EPSG integer** (Seattle → `32610`) and raises outside latitudes −80 to 84,
+  where UTM isn't defined (the poles use a different system, UPS).
+- `trajectory_stats`: mean speed = total distance ÷ total duration, not the average of segment speeds. A
+  single point gives 0 m, 0 s and `nan` speeds. An empty DataFrame or a missing column raises `ValueError`;
+  a non-datetime time column raises `TypeError`.
+- Errors follow Python's convention: `TypeError` for the wrong kind of value (`None`, text), and `ValueError`
+  for the right kind but a bad value (NaN, out of range).
+
+### D-24 · Unbuilt functions raise `NotImplementedError` (step 2, 2026-12-03)
+- **Why:** A placeholder that returns `0` would give wrong answers silently. An empty body returns `None`,
+  which also fails silently. Raising makes any early use fail loudly, with a message saying which step
+  builds it.

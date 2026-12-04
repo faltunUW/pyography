@@ -128,6 +128,43 @@ Key-point answers, written with Claude after a guided walkthrough (Q1–Q2 start
 
 **Status:** Step 1 complete (2026-12-03). Hands-on tasks A, B and C done; first own commit `dcf280e`.
 
+## 2026-12-03 · Step 2: Contracts
+
+**What was built:** signatures, type hints and Google-style docstrings for all six public functions plus the
+`TrajectoryStats` dataclass, in four topic files (`validate.py`, `distance.py`, `crs.py`, `trajectory.py`) and
+a private `_types.py`. Every body raises `NotImplementedError`, naming the step that builds it.
+`__init__.py` re-exports the public API and lists it in `__all__`.
+
+**Decisions made during this step:** D-21 (`to_crs(geoms, dst, src=None)`), D-22 (`validate_coords` returns
+the cleaned arrays), D-23 (exact edge-case rules), D-24 (`NotImplementedError` placeholders). The prediction
+was skipped at the user's request.
+
+**Study:** [`WALKTHROUGH.md` → Step 2](WALKTHROUGH.md#step-2--contracts)
+
+### Hands-on: Step 2
+
+**A. Write tests.** Create `tests/test_api.py` and turn each sentence into one test function:
+
+1. Every name in `pyography.__all__` exists on the package. Every one except `__version__` is callable.
+2. Every public name except `__version__` has a docstring (its `__doc__` isn't empty).
+3. `TrajectoryStats` is read-only: changing a field on an instance raises `dataclasses.FrozenInstanceError`.
+4. `TrajectoryStats(...).to_dict()` returns a dict whose keys are exactly the five field names.
+
+**B. Run them:** `uv run python -m pytest` (expect `6 passed`), then `uv run ruff check .`. Commit with
+`git add tests/test_api.py`, then `git commit -m "test: check the public API contracts"`, then `git push`.
+
+**C. Find the bug.** Claude plants one after your tests pass.
+
+> *Notes:*
+
+### Quiz: Step 2
+
+1. Why write the contracts (signatures and docstrings) before any logic?
+2. `validate_coords(None, 10)` vs `validate_coords(95, 10)`: which error does each raise, and why the difference?
+3. Why do the unbuilt functions `raise NotImplementedError` instead of `return 0`?
+4. Why does `__init__.py` import every public function, and what is `__all__` for?
+5. **Explain this line in your own words:** `@dataclass(frozen=True)`
+
 ---
 
 ## Interview material

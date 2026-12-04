@@ -1,6 +1,6 @@
 # Project 01 — `pyography`: Python Geospatial Utility Package
 
-> **Status:** Building. Step 1 (Scaffold) is done (2026-11-23); see `JOURNAL.md` for the current step.
+> **Status:** Building. Step 1 done (2026-11-23); step 2 (Contracts) in progress. See `JOURNAL.md`.
 > Source: `Industry_Portfolio_12_Projects_Learning_Order.pdf`, page 1 of 12 (in the portfolio folder, two levels up from this file).
 
 ---
@@ -64,7 +64,7 @@ CRS handling, units and error messages. It does **not** invent new geometry or p
 | Function | Purpose | Wraps | Key edge cases to test |
 |---|---|---|---|
 | `validate_coords(lat, lon)` | Reject NaN, None and out-of-range values with clear messages | NumPy | lat = ±90.0001, lon = 180.5, NaN, mixed scalar/array |
-| `to_crs(geoms, src, dst)` | Reproject coordinates or a GeoDataFrame | PyProj / GeoPandas | missing source CRS (must raise), axis order (lat/lon vs lon/lat) |
+| `to_crs(geoms, dst, src=None)` | Reproject a GeoDataFrame, GeoSeries or Shapely geometry (settled D-21) | PyProj / GeoPandas | missing source CRS (must raise), axis order (lat/lon vs lon/lat) |
 | `geodesic_distance(lat1, lon1, lat2, lon2)` | True distance on the WGS84 ellipsoid, in meters | `pyproj.Geod.inv` | antimeridian (179.9° ↔ -179.9°), poles, identical points, antipodal points |
 | `utm_crs_for(lat, lon)` | Choose the correct UTM zone EPSG code for a location | PyProj CRS database | Norway/Svalbard zone exceptions, southern hemisphere, zone boundaries |
 | `trajectory_stats(df, lat_col="lat", lon_col="lon", time_col="time")` | Returns a frozen `TrajectoryStats` dataclass: `total_distance_m`, `duration_s`, `mean_speed_mps`, `max_speed_mps`, `n_points`, plus `.to_dict()` | `geodesic_distance` | unsorted times, repeated timestamps, single point, missing values, non-datetime time column |

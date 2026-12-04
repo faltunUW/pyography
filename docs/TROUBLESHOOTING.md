@@ -40,6 +40,7 @@ Most errors are found faster by asking these questions, in order:
 | [E-007](#e-007--an-application-control-policy-has-blocked-this-file) | `Application Control policy has blocked this file` · `os error 4551` | Windows security | 1 |
 | [N-001](#n-001--lf-will-be-replaced-by-crlf) | `LF will be replaced by CRLF` | git | 1 |
 | [N-002](#n-002--resolved-19-packages--checked-17-packages) | `Resolved 19 packages` · `Checked 17 packages` | uv | 1 |
+| [N-003](#n-003--first-test-run-takes-20-seconds) | slow first `pytest` run · `passed in 20` | Python / Windows | 2 |
 
 **E-** entries are real errors. **N-** entries are messages that look alarming but aren't problems.
 
@@ -131,6 +132,8 @@ Most errors are found faster by asking these questions, in order:
   (`line-length = 100`).
 - **Fix:** shorten or wrap the line. `ruff format` wraps code automatically, but it never rewrites the text
   inside strings or docstrings, so those you shorten by hand.
+- **Seen again:** 2026-12-03, step 2 (a docstring summary in `trajectory.py`). Long one-line summaries are the
+  usual cause.
 
 ### E-006 · `ruff format` flags a Markdown file
 - **Date / who:** 2026-11-23 · Claude · Step 1, scaffold
@@ -139,7 +142,10 @@ Most errors are found faster by asking these questions, in order:
 - **Cause:** this version of ruff also formats **Python code blocks inside Markdown files**. A code example was
   missing the blank line that's expected after imports.
 - **Fix:** add the blank line, or run `uv run ruff format .` to fix it automatically.
-- **Prevent:** write code examples in docs the same way as real code.
+- **Prevent:** write code examples in docs the same way as real code. For *annotated* examples (with notes
+  that aren't real code), tag the block ` ```text ` instead of ` ```python `, so ruff leaves it alone.
+- **Seen again:** 2026-12-03, step 2 (`WALKTHROUGH.md`: an annotated example, plus a missing blank line after
+  an import).
 
 ### E-007 · `An Application Control policy has blocked this file`
 - **Date / who:** 2026-12-03 · user (reproduced by Claude) · Step 1, Task B1
@@ -185,6 +191,15 @@ Most errors are found faster by asking these questions, in order:
   newest releases dropped 3.11. uv planned for every supported Python (19) but installed only the 17 your
   Python 3.13 needs.
 - **Action:** none. This is uv working as intended (see DECISIONS D-12 and D-14).
+
+### N-003 · First test run takes ~20 seconds
+- **Seen:** 2026-12-03, step 2, right after `__init__.py` started importing GeoPandas (`2 passed in 20.52s`).
+  The next run took 1.7 s.
+- **Meaning:** the first import of new code is slow, because Python compiles it to `.pyc` cache files and Windows
+  security scans the newly loaded libraries. Later runs reuse both. Importing GeoPandas still costs about 1.7 s
+  on every run (measure it with `uv run python -X importtime -c "import pyography"`).
+- **Action:** none. If imports ever feel too slow, the fix is a "lazy import" (see WALKTHROUGH step 2,
+  Concept 7).
 
 ---
 

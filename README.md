@@ -14,7 +14,7 @@ fails with a clear message. It doesn't invent any new geometry or projection mat
 | Function | What it does |
 |---|---|
 | `validate_coords(lat, lon)` | Reject NaN, None and out-of-range coordinates with clear messages |
-| `to_crs(geoms, src, dst)` | Reproject coordinates or a GeoDataFrame |
+| `to_crs(geoms, dst, src=None)` | Reproject a GeoDataFrame, GeoSeries or Shapely geometry |
 | `geodesic_distance(lat1, lon1, lat2, lon2)` | True distance on the WGS84 ellipsoid, in meters |
 | `utm_crs_for(lat, lon)` | The correct UTM zone (EPSG code) for a location |
 | `trajectory_stats(df)` | Distance, duration, mean and max speed of a GPS track |
