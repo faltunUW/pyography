@@ -43,7 +43,7 @@ uv run ruff check .
 uv run ruff format --check .
 ```
 
-> *What did you see?*
+> I found one error thast happened by the version 3.11 becuase NumPy and PyProj is not supporting it. I hvae also run into a "CommandNotFoundException" that came from powershell not python.
 
 **B. Break it, read the error, fix it.** Make each change, run the command, read the error, then undo the change.
 
@@ -52,7 +52,7 @@ uv run ruff format --check .
 2. In `tests/test_package.py`, swap the order of the two `import` lines. Run `uv run ruff check .`. Which rule
    code complains? Then run `uv run ruff check . --fix` and see what it does.
 
-> *What did you find?*
+> **B1/B2:** I broke the package name (`"pyograpy"`), and pytest failed with `PackageNotFoundError` at `src/pyography/__init__.py` line 10, before any test ran. I found it by reading the traceback bottom-up, then fixed the name. Then I swapped the import order, and ruff flagged `I001` (unsorted imports, auto-fixable `[*]`). `ruff check . --fix` restored the standard-library-first order. The code worked either way; ruff enforces the order for consistency.
 
 **C. Write a test.** Add a second test to `tests/test_package.py`:
 
@@ -69,30 +69,48 @@ git push
 
 ### Quiz: Step 1
 
-Answer in your own words, below each question. Short answers are fine.
+Key-point answers, written with Claude after a guided walkthrough (Q1–Q2 started as fill-in-the-blank answers).
 
 1. Why does pyography put its code in `src/pyography/` instead of `pyography/` at the top level? Describe the
    bug this prevents.
 
-   > *Your answer:*
+   - With `src/`, the package can't be imported straight from the project folder. It must be **installed** first.
+   - So tests run against the installed package, which is the same thing **users** get.
+   - **Bug it prevents:** with a top-level `pyography/`, Python imports the local folder instead. A packaging
+     mistake (like a file missing from the build) passes the tests locally and only breaks for users.
 
 2. `pyproject.toml` says `numpy>=1.26`, but `uv.lock` pins `numpy==2.5.5`. Why have both, and who uses each one?
 
-   > *Your answer:*
+   - `pyproject.toml` → `numpy>=1.26`: a **range**, for **users**, so pyography fits alongside their other packages.
+   - `uv.lock` → `numpy==2.5.5`: the **exact** versions we tested with, for **us and CI** (`uv sync`), so the setup
+     is **reproducible**.
+   - The lockfile isn't shipped to users; it only controls our development environment.
 
 3. Where is the version number `0.1.0` written, and how does `pyography.__version__` get it? Why not just
    write `__version__ = "0.1.0"` in `__init__.py`?
 
-   > *Your answer:*
+   - Written in **one place only**: `pyproject.toml`.
+   - Installing the package stores it in the package's **metadata**. `__init__.py` reads it with
+     `importlib.metadata.version("pyography")`.
+   - Typing it in `__init__.py` too would create two copies that can **disagree** after an update.
+   - Principle: **single source of truth**. The first test checks that `__version__` matches the metadata.
 
 4. What's the difference between `dependencies` and the `dev` dependency group? What would go wrong if
    `pytest` were listed under `dependencies`?
 
-   > *Your answer:*
+   - `dependencies`: what pyography needs to **run** (NumPy, pandas, PyProj, Shapely, GeoPandas). Every user
+     gets them with `pip install pyography`.
+   - `dev` group: tools needed only to **develop** it (pytest, ruff). `uv sync` installs them for us; users never
+     get them.
+   - **If pytest were in `dependencies`:** every user would be forced to download a test tool they don't need
+     (a bigger install), and it could clash with the pytest version in their own project.
 
 5. Someone on Python 3.10 runs `pip install pyography`. What happens, and which line causes it?
 
-   > *Your answer:*
+   - **The line:** `requires-python = ">=3.11"` in `pyproject.toml`.
+   - pip checks it **before** installing and refuses with an error (no compatible version found). If an older
+     pyography release supported 3.10, pip would pick that one instead.
+   - Better to get a clear error at install time than a confusing crash later.
 
 6. **Explain this line in your own words**, as you would to an interviewer. What does each of the three
    options do, and why would a project want them?
@@ -101,9 +119,14 @@ Answer in your own words, below each question. Short answers are fine.
    addopts = ["-ra", "--strict-markers", "--strict-config"]
    ```
 
-   > *Your answer:*
+   - `addopts` = options added **automatically** to every `pytest` run.
+   - `-ra`: at the end, print a short summary of every test that didn't pass (failed, skipped, and so on).
+   - `--strict-markers`: a misspelled test marker (like `@pytest.mark.slwo`) becomes an **error** instead of
+     being silently ignored.
+   - `--strict-config`: a typo in pytest's settings becomes an **error** instead of being ignored.
+   - **Why:** fail loudly on typos, so mistakes are caught early rather than hidden.
 
-**Feedback:** *(Claude fills this in after you answer)*
+**Status:** Step 1 complete (2026-12-03). Hands-on tasks A, B and C done; first own commit `dcf280e`.
 
 ---
 
