@@ -38,6 +38,7 @@ Most errors are found faster by asking these questions, in order:
 | [E-005](#e-005--ruff-e501-line-too-long) | `E501 Line too long` | ruff | 1 |
 | [E-006](#e-006--ruff-format-flags-a-markdown-file) | `ruff format --check` · `.md` · `would be reformatted` | ruff | 1 |
 | [E-007](#e-007--an-application-control-policy-has-blocked-this-file) | `Application Control policy has blocked this file` · `os error 4551` | Windows security | 1 |
+| [E-008](#e-008--a-comment-turned-into-code-f821--f842) | `F821 Undefined name` · `F842 ... annotated but never used` | ruff | 2 |
 | [N-001](#n-001--lf-will-be-replaced-by-crlf) | `LF will be replaced by CRLF` | git | 1 |
 | [N-002](#n-002--resolved-19-packages--checked-17-packages) | `Resolved 19 packages` · `Checked 17 packages` | uv | 1 |
 | [N-003](#n-003--first-test-run-takes-20-seconds) | slow first `pytest` run · `passed in 20` | Python / Windows | 2 |
@@ -173,6 +174,23 @@ Most errors are found faster by asking these questions, in order:
 - **Don't** turn Smart App Control off to fix this. It protects the whole PC, and on many Windows 11 versions
   it can't be turned back on without resetting Windows.
 - **CI is unaffected:** GitHub Actions runs on Linux, which has no Smart App Control.
+
+### E-008 · A comment turned into code (`F821`, `F842`)
+- **Date / who:** 2026-12-04 · user · Step 2, Task C
+- **Symptom:** `git diff` showed an unexpected change in `tests/test_api.py`:
+  ```
+  -        stats.n_points = 5  # type: ignore[misc]
+  +        stats.n_points = 5
+  +        float: ignore[misc]
+  ```
+  and ruff reported `F842 Local variable float is annotated but never used` and `F821 Undefined name ignore`.
+- **Layer:** an accidental edit, caught by git and ruff.
+- **Cause:** while editing, the comment `# type: ignore[misc]` lost its `#` and moved to its own line, so Python
+  read it as code. (It even happens to be valid syntax, a *type annotation*, so pytest still passed. Only ruff
+  noticed.)
+- **Fix:** `git restore tests/test_api.py` puts back the committed version of the file.
+- **Prevent:** run `git diff` before every commit and check that only the lines you meant to change are listed.
+  Passing tests don't prove a file is clean; ruff and `git diff` catch what tests miss.
 
 ---
 
