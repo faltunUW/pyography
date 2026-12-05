@@ -9,6 +9,29 @@ fails with a clear message. It doesn't invent any new geometry or projection mat
 
 > **Status:** early development (v0.1.0 in progress). The functions below are planned, not yet available.
 
+## Build progress
+
+```
+███░░░░░░░░░░░░░░░░░  15%   (step 2 of 12: Contracts, quiz left)
+```
+
+Each of the 12 steps counts equally (about 8.3%). A step counts as done when its code, tests and quiz are finished.
+
+| # | Step | Status |
+|---|---|---|
+| 1 | Scaffold | ✅ Done |
+| 2 | Contracts (signatures and docstrings) | 🔄 80%: code, tests and bug hunt done; quiz left |
+| 3 | `validate_coords` | ⬜ |
+| 4 | `geodesic_distance` + `utm_crs_for` | ⬜ |
+| 5 | `to_crs` | ⬜ |
+| 6 | `trajectory_stats` | ⬜ |
+| 7 | `initial_bearing` (written by me) | ⬜ |
+| 8 | CI on GitHub Actions | ⬜ |
+| 9 | Seattle example notebook | ⬜ |
+| 10 | Docs website | ⬜ |
+| 11 | Release v0.1.0 to PyPI | ⬜ |
+| 12 | Wrap-up and interview notes | ⬜ |
+
 ## Planned API (v0.1.0)
 
 | Function | What it does |
