@@ -152,3 +152,10 @@ Questions Q17–Q32 refer to the planning rounds in [`PLAN.md`](PLAN.md).
 - **Why:** A placeholder that returns `0` would give wrong answers silently. An empty body returns `None`,
   which also fails silently. Raising makes any early use fail loudly, with a message saying which step
   builds it.
+
+### D-25 · Quizzes become reference notes; the user isn't asked them (2026-12-04)
+- **Decision:** From step 2 on, Claude writes each step's quiz questions *with key-point answers* into
+  `JOURNAL.md`. The user reads them when needed, for review or interview prep, and isn't asked to answer.
+- **Why:** The user asked to move faster. The hands-on parts (writing tests, running them, finding the planted
+  bug) build the practical skill; the quiz now serves as a study sheet.
+- **Changed from:** D-19, where the user answered the quiz and Claude gave feedback.

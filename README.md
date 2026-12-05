@@ -12,15 +12,15 @@ fails with a clear message. It doesn't invent any new geometry or projection mat
 ## Build progress
 
 ```
-███░░░░░░░░░░░░░░░░░  15%   (step 2 of 12: Contracts, quiz left)
+███░░░░░░░░░░░░░░░░░  17%   (2 of 12 steps done; next: step 3, validate_coords)
 ```
 
-Each of the 12 steps counts equally (about 8.3%). A step counts as done when its code, tests and quiz are finished.
+Each of the 12 steps counts equally (about 8.3%). A step counts as done when its code, tests and bug hunt are finished.
 
 | # | Step | Status |
 |---|---|---|
 | 1 | Scaffold | ✅ Done |
-| 2 | Contracts (signatures and docstrings) | 🔄 80%: code, tests and bug hunt done; quiz left |
+| 2 | Contracts (signatures and docstrings) | ✅ Done |
 | 3 | `validate_coords` | ⬜ |
 | 4 | `geodesic_distance` + `utm_crs_for` | ⬜ |
 | 5 | `to_crs` | ⬜ |

@@ -1,6 +1,6 @@
 # Project 01 — `pyography`: Python Geospatial Utility Package
 
-> **Status:** Building. Step 1 done (2026-11-23); step 2 (Contracts) in progress. See `JOURNAL.md`.
+> **Status:** Building. Step 1 done (2026-11-23); step 2 done (2026-12-04). See `JOURNAL.md`.
 > Source: `Industry_Portfolio_12_Projects_Learning_Order.pdf`, page 1 of 12 (in the portfolio folder, two levels up from this file).
 
 ---
@@ -103,11 +103,11 @@ Each step follows the same hands-on loop (settled Q17–Q19, extended by Q33 on 
 3. **Write tests.** Claude describes some test cases in English; the user writes them as pytest code.
 4. **Run.** The user runs `uv run python -m pytest` and `uv run ruff check .` in their own terminal.
 5. **Find the bug.** Claude breaks one thing on purpose; the user finds and fixes it with a failing test.
-6. **Quiz.** 3–5 interview-style questions in `JOURNAL.md`, including one "explain this line in your own words";
-   Claude gives feedback.
+6. **Quiz (reference only, since D-25).** Claude writes 3–5 interview-style questions *with key-point answers*
+   in `JOURNAL.md`, for the user to study later. The user isn't asked to answer them.
 7. **Next.** Claude continues only when the user says "next".
 
-Steps without much code (CI, docs site, release) use the parts that fit: predict, run, quiz.
+Steps without much code (CI, docs site, release) use the parts that fit: predict, run, and the reference quiz.
 
 1. **Scaffold.** `uv init --lib`, `pyproject.toml`, `src/pyography/` layout, ruff, pytest, `.gitignore`, MIT license.
    First commit, then create the GitHub repo.

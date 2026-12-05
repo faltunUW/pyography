@@ -155,15 +155,42 @@ was skipped at the user's request.
 
 **C. Find the bug.** Claude plants one after your tests pass.
 
-> *Notes:*
+> **Bug (Task C):** pytest failed `test_trajectory_stats_is_read_only` with `DID NOT RAISE FrozenInstanceError`, meaning `TrajectoryStats` could be changed. The test was right; the code was wrong. I opened `src/pyography/trajectory.py`, where the class is defined, and found line 8 said `@dataclass` instead of `@dataclass(frozen=True)`. Restoring `frozen=True` made it read-only again → `6 passed`.
+>
+> **Also caught:** `git diff` showed I had accidentally turned the comment `# type: ignore[misc]` into code. Tests still passed, but ruff flagged it (E-008). Fixed with `git restore tests/test_api.py`. Lesson: check `git diff` before committing.
 
 ### Quiz: Step 2
 
-1. Why write the contracts (signatures and docstrings) before any logic?
-2. `validate_coords(None, 10)` vs `validate_coords(95, 10)`: which error does each raise, and why the difference?
-3. Why do the unbuilt functions `raise NotImplementedError` instead of `return 0`?
-4. Why does `__init__.py` import every public function, and what is `__all__` for?
-5. **Explain this line in your own words:** `@dataclass(frozen=True)`
+Key-point answers, written by Claude for reference (from step 2 on, quizzes are answered for the user; see D-25).
+
+1. **Why write the contracts (signatures and docstrings) before any logic?**
+   - It fixes the target first: inputs, output, units and errors are agreed before any code depends on them.
+   - Tests can be written against the contract straight away, even before the logic exists.
+   - Design problems surface while they're cheap to fix (step 2 changed `to_crs`'s argument order; D-21).
+   - The docstrings become the documentation website in step 10.
+
+2. **`validate_coords(None, 10)` vs `validate_coords(95, 10)`: which error, and why the difference?**
+   - `None` → **`TypeError`**: the wrong *kind* of value (not a number at all).
+   - `95` → **`ValueError`**: the right kind (a number) but an impossible *value* (latitude > 90).
+   - This follows Python's own convention, so callers can catch exactly the failure they care about.
+
+3. **Why `raise NotImplementedError` instead of `return 0`?**
+   - `return 0` gives a silently **wrong answer** that could flow into results unnoticed.
+   - Raising fails **immediately and loudly**, and the message says which step builds the function.
+
+4. **Why does `__init__.py` import every public function, and what is `__all__` for?**
+   - Users write `from pyography import geodesic_distance` and never need to know which file it lives in, so
+     we can reorganize files without breaking their code.
+   - `__all__` is the list of **public names**: what `from pyography import *` exports, and what we promise
+     to keep stable. Private pieces (like `_types.py`) stay out.
+
+5. **Explain this line:** `@dataclass(frozen=True)`
+   - `@dataclass` is a decorator that writes the boring parts of the class from its fields (`__init__`,
+     a readable `repr`, `==`).
+   - `frozen=True` makes instances **read-only**: assigning a field raises `FrozenInstanceError`, so a
+     computed result can't be changed by accident. (Our test catches it if this is removed, as in Task C.)
+
+**Status:** Step 2 complete (2026-12-04).
 
 ---
 
