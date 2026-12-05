@@ -38,7 +38,7 @@ Most errors are found faster by asking these questions, in order:
 | [E-005](#e-005--ruff-e501-line-too-long) | `E501 Line too long` | ruff | 1 |
 | [E-006](#e-006--ruff-format-flags-a-markdown-file) | `ruff format --check` · `.md` · `would be reformatted` | ruff | 1 |
 | [E-007](#e-007--an-application-control-policy-has-blocked-this-file) | `Application Control policy has blocked this file` · `os error 4551` | Windows security | 1 |
-| [E-008](#e-008--a-comment-turned-into-code-f821--f842) | `F821 Undefined name` · `F842 ... annotated but never used` | ruff | 2 |
+| [E-008](#e-008--a-comment-turned-into-code-f821-f842) | `F821 Undefined name` · `F842 ... annotated but never used` | ruff | 2 |
 | [N-001](#n-001--lf-will-be-replaced-by-crlf) | `LF will be replaced by CRLF` | git | 1 |
 | [N-002](#n-002--resolved-19-packages--checked-17-packages) | `Resolved 19 packages` · `Checked 17 packages` | uv | 1 |
 | [N-003](#n-003--first-test-run-takes-20-seconds) | slow first `pytest` run · `passed in 20` | Python / Windows | 2 |
