@@ -196,7 +196,7 @@ Key-point answers, written by Claude for reference (from step 2 on, quizzes are 
 
 **What was built:** the first real logic. `validate_coords` converts numbers, lists, arrays and Series to
 float64 arrays, matches their shapes (broadcasting), and rejects `None`, text, booleans, NaN, infinity and
-out-of-range values, naming the first bad value and its index. There are 20 tests in `tests/test_validate.py`,
+out-of-range values, naming the first bad value and its index. There are 18 tests in `tests/test_validate.py`,
 written by Claude.
 
 **Found while building:** my own test assumed `[47.6, "x"]` stays mixed, but NumPy makes it all text. Logged
