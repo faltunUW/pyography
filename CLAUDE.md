@@ -8,7 +8,14 @@ It holds every settled decision and the remaining open questions.
 - **One project at a time.** Work only on Project 1 here. Do not plan or ask about other projects. Move on only when the user says so.
 - **Learning mode.** Claude writes the main code; the user studies it to learn. Build one step at a time and let the user study each step before continuing.
 - **Hands-on loop (set 2026-11-23).** Every step follows `docs/PLAN.md` §5: the user predicts the approach first, writes some of the tests from English descriptions, runs `uv run python -m pytest` / `uv run ruff check .` in their own terminal, finds one planted bug, and answers a quiz that includes an "explain this line" question. Don't run the user's hands-on commands for them, and don't write the tests they're assigned.
-- **Explain before instructing (set 2026-12-03).** Whenever the user is asked to run a command or do a task: start with one line, "We're doing X so that Y", then give the steps, then briefly say what each command, flag, keyword or term is for. Keep it short and to the point. Never just give orders.
+- **Explain before instructing (set 2026-12-03, layout fixed 2026-12-04).** Whenever the user is asked to run a command or do a task, use this clean, fixed layout:
+  - **🎯 Goal:** one line, "We're doing X so that Y."
+  - **📍 Where we are:** one line, e.g. "Step 2 › Task A".
+  - **🪜 Steps:** numbered, one action each.
+  - **📖 Terms:** what each command, flag, keyword or term is for.
+  - **✅ Done when:** the expected result, plus what to reply.
+
+  Keep it short and well structured, with no walls of text. Never just give orders.
 - **Ask in small rounds.** Do not dump every open question at once.
 - **Error log (set 2026-12-03).** Every error or confusing message hit in this project, by the user or by Claude, gets an entry in `docs/TROUBLESHOOTING.md` (symptom, layer, cause, fix, prevention), plus an index row. When an error appears, search that file first; if it's already there, point the user to the entry.
 - **Document as you go.** Keep `docs/DECISIONS.md` and `docs/JOURNAL.md` current so the process can be pushed to GitHub and reused for job interviews.
