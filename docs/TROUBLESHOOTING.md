@@ -39,6 +39,7 @@ Most errors are found faster by asking these questions, in order:
 | [E-006](#e-006--ruff-format-flags-a-markdown-file) | `ruff format --check` · `.md` · `would be reformatted` | ruff | 1 |
 | [E-007](#e-007--an-application-control-policy-has-blocked-this-file) | `Application Control policy has blocked this file` · `os error 4551` | Windows security | 1 |
 | [E-008](#e-008--a-comment-turned-into-code-f821-f842) | `F821 Undefined name` · `F842 ... annotated but never used` | ruff | 2 |
+| [E-009](#e-009--numpy-turns-a-list-of-numbers-and-text-into-all-text) | `Regex pattern did not match` · `<U32` | NumPy / pytest | 3 |
 | [N-001](#n-001--lf-will-be-replaced-by-crlf) | `LF will be replaced by CRLF` | git | 1 |
 | [N-002](#n-002--resolved-19-packages--checked-17-packages) | `Resolved 19 packages` · `Checked 17 packages` | uv | 1 |
 | [N-003](#n-003--first-test-run-takes-20-seconds) | slow first `pytest` run · `passed in 20` | Python / Windows | 2 |
@@ -191,6 +192,22 @@ Most errors are found faster by asking these questions, in order:
 - **Fix:** `git restore tests/test_api.py` puts back the committed version of the file.
 - **Prevent:** run `git diff` before every commit and check that only the lines you meant to change are listed.
   Passing tests don't prove a file is clean; ruff and `git diff` catch what tests miss.
+
+### E-009 · NumPy turns a list of numbers and text into all text
+- **Date / who:** 2026-12-04 · Claude · Step 3, writing tests
+- **Symptom:** a test expected `lat at index 1 is 'x'` for `validate_coords([47.6, "x"], 0)`, but got:
+  ```
+  AssertionError: Regex pattern did not match.
+  ```
+  The actual message was `lat contains text; expected numbers.`
+- **Layer:** NumPy (the test's expectation was wrong; the code was fine).
+- **Cause:** `np.asarray([47.6, "x"])` doesn't keep a mix. It converts **every** item to text, giving dtype
+  `<U32` (Unicode text up to 32 characters). Only lists containing `None` or other non-convertible objects
+  become `object` arrays, where each item can be checked one by one.
+- **Fix:** changed the test to expect `lat contains text`.
+- **Prevent:** check what `np.asarray(x).dtype` really is before assuming how NumPy stores mixed input.
+  `pytest.raises(match=...)` failures mean the error *type* was right but the *message* differed. Print
+  the real message to compare.
 
 ---
 

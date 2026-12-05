@@ -252,3 +252,93 @@ class TrajectoryStats:
 scanned the new files. This is the trade-off of making GeoPandas required (D-13). A library can avoid it by
 importing heavy packages inside the functions that need them ("lazy import"); we may do that later if it
 matters.
+
+---
+
+## Step 3 · `validate_coords`
+
+**Goal:** the first real logic. Turn any reasonable input (a number, list, array or Series) into clean float
+arrays, or fail with a message that says *what* is wrong and *where*.
+
+### The flow
+
+```text
+validate_coords(lat, lon)
+ ├─ _to_float_array(lat, "lat")   None? text? True/False? → TypeError
+ ├─ _to_float_array(lon, "lon")
+ ├─ np.broadcast_arrays(...)      shapes can't match?     → ValueError
+ ├─ _check_range(lat, -90, 90)    NaN? too big or small?  → ValueError
+ ├─ _check_range(lon, -180, 180)
+ └─ return lat, lon               (float64 arrays, same shape)
+```
+
+Functions starting with `_` are **private helpers**: they split the work into small, readable pieces, and
+they aren't part of the public API.
+
+### Concept 1: `np.asarray` and `dtype.kind`
+
+`np.asarray(x)` turns almost anything into a NumPy array. Every array has a `dtype` (its data type), and
+`dtype.kind` is a one-letter summary:
+
+| kind | Means | Example input | Accepted? |
+|---|---|---|---|
+| `i` / `u` | integer / unsigned integer | `[1, 2]` | ✅ |
+| `f` | float | `[47.6, 45.5]` | ✅ |
+| `b` | boolean | `True` | ❌ (`True` as a latitude is a bug) |
+| `U` | text | `"47.6"` or `[47.6, "x"]` | ❌ |
+| `O` | object (mixed Python values) | `[47.6, None]` | checked item by item |
+
+Gotcha: `[47.6, "x"]` becomes **all text**, not a mix (TROUBLESHOOTING E-009).
+
+📖 [NumPy dtype.kind](https://numpy.org/doc/stable/reference/generated/numpy.dtype.kind.html)
+
+### Concept 2: the boolean trap
+
+In Python, `True` is technically the number 1 (`isinstance(True, numbers.Real)` is `True`!). That's why
+`_is_real_number` rejects `bool` **before** checking `numbers.Real`. Order matters in checks like this.
+
+### Concept 3: broadcasting
+
+```python
+lat, lon = np.broadcast_arrays(np.array([47.6, 45.5]), np.array(-122.3))
+# lat → [47.6, 45.5]     lon → [-122.3, -122.3]
+```
+
+**Broadcasting** stretches a single value to match an array's shape, which is how `validate_coords(lats, 0.0)`
+works. Two arrays of different lengths (3 and 2) can't be matched, so NumPy raises, and we re-raise with a
+clearer message. `broadcast_arrays` returns *read-only views*, so we `.copy()` them.
+
+📖 [NumPy broadcasting](https://numpy.org/doc/stable/user/basics.broadcasting.html)
+
+### Concept 4: masks find the first bad value
+
+```python
+out_of_range = (arr < low) | (arr > high)  # True where a value is bad
+index = np.argwhere(out_of_range)[0]  # position of the first True
+```
+
+A **boolean mask** is an array of True/False, one per value. `|` means "or", element by element.
+`np.argwhere` lists the positions of the `True`s. This checks a million values without a Python loop.
+That's *vectorized* code, and it's why NumPy is fast.
+
+NaN is checked **first**, because every comparison with NaN is `False`: `nan > 90` and `nan < -90` are both
+False, so NaN would slip through the range check.
+
+### Concept 5: `raise ... from err`
+
+```python
+except ValueError as err:
+    raise ValueError("lat has shape (3,) and lon has shape (2,) ...") from err
+```
+
+We replace NumPy's technical message with our own, but `from err` **keeps the original attached**. A
+traceback then shows both, with "The above exception was the direct cause of…". You saw the same chaining
+(`StopIteration` → `PackageNotFoundError`) in step 1 (E-004).
+
+### Concept 6: testing patterns used in `tests/test_validate.py`
+
+- **`@pytest.mark.parametrize`** runs one test function with several inputs. Each input shows up as its own
+  test, e.g. `test_non_numbers_raise_type_error[None-lat is None]`.
+- **`pytest.raises(TypeError, match="lat is None")`** checks the error *type* **and** its *message*.
+  `match` is a regular expression, so characters like `(` must be escaped as `\(`.
+- **`np.testing.assert_array_equal`** compares whole arrays and prints the differing positions on failure.

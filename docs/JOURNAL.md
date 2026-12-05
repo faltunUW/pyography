@@ -192,6 +192,51 @@ Key-point answers, written by Claude for reference (from step 2 on, quizzes are 
 
 **Status:** Step 2 complete (2026-12-04).
 
+## 2026-12-04 · Step 3: `validate_coords`
+
+**What was built:** the first real logic. `validate_coords` converts numbers, lists, arrays and Series to
+float64 arrays, matches their shapes (broadcasting), and rejects `None`, text, booleans, NaN, infinity and
+out-of-range values, naming the first bad value and its index. There are 20 tests in `tests/test_validate.py`,
+written by Claude.
+
+**Found while building:** my own test assumed `[47.6, "x"]` stays mixed, but NumPy makes it all text. Logged
+as TROUBLESHOOTING E-009.
+
+**Study:** [`WALKTHROUGH.md` → Step 3](WALKTHROUGH.md#step-3--validate_coords)
+
+### Hands-on: Step 3
+
+**A. Add 3 tests** at the bottom of `tests/test_validate.py`, one per sentence:
+
+1. A latitude of `90.0001` raises `ValueError`.
+2. A longitude of `180.5` raises `ValueError`.
+3. A single latitude with a list of 3 longitudes returns two arrays, both of shape `(3,)`.
+
+**B. Run** `uv run python -m pytest` (expect `27 passed`) and `uv run ruff check .`, then commit and push
+`tests/test_validate.py`.
+
+**C. Find the bug** Claude plants after that.
+
+> *Notes:*
+
+### Quiz: Step 3 (reference)
+
+1. **Why is NaN checked before the range check?**
+   - Every comparison with NaN is `False` (`nan > 90` and `nan < -90` are both False), so NaN would slip
+     through the range check unnoticed.
+2. **Why does `_is_real_number` reject `bool` explicitly?**
+   - In Python, `True` counts as the number 1 (`bool` is a subclass of `int`), so `numbers.Real` accepts it.
+     A boolean latitude is almost certainly a bug, so it's rejected first.
+3. **What is broadcasting, and where is it used here?**
+   - NumPy stretching a single value to match an array's shape. It lets `validate_coords(many_lats, one_lon)`
+     work; arrays of incompatible lengths (3 vs 2) raise `ValueError`.
+4. **Why use a boolean mask and `np.argwhere` instead of a `for` loop?**
+   - It's *vectorized*: NumPy checks all values in fast compiled code, which matters at a million points.
+     `argwhere(mask)[0]` gives the position of the first bad value for the error message.
+5. **Explain this line:** `raise ValueError("...") from err`
+   - It raises our clearer error while keeping NumPy's original error attached as the *cause*, so the
+     traceback shows both, and no debugging information is lost.
+
 ---
 
 ## Interview material

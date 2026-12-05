@@ -1,6 +1,6 @@
 # Project 01 — `pyography`: Python Geospatial Utility Package
 
-> **Status:** Building. Step 1 done (2026-11-23); step 2 done (2026-12-04). See `JOURNAL.md`.
+> **Status:** Building. Step 1 done (2026-11-23); step 2 done (2026-12-04); step 3 in progress. See `JOURNAL.md`.
 > Source: `Industry_Portfolio_12_Projects_Learning_Order.pdf`, page 1 of 12 (in the portfolio folder, two levels up from this file).
 
 ---
