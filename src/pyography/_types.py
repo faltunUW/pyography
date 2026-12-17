@@ -12,7 +12,7 @@ from pyproj import CRS
 
 # What the numeric functions return: a plain float for single-value input,
 # or a NumPy array of floats when the input was an array.
-FloatOrArray: TypeAlias = float | NDArray[np.float64]
+type FloatOrArray = float | NDArray[np.float64]
 
 # Anything PyProj accepts as a coordinate reference system:
 # a CRS object, a string like "EPSG:32610", or an EPSG code like 32610.
