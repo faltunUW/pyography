@@ -423,9 +423,12 @@ following our bearing reaches the reference end point within 1 mm (it's within 6
 
 **C. Find the bug** Claude plants after that.
 
-> *Notes:*
-
-### Quiz: Step 7 (reference)
+> *Notes (2026-12-17):* At the user's request, Claude did A–C in the chat with the output shown. 123 tests
+> pass. Planted bug: the `% 360` line removed, so PyProj's raw -180..180 azimuths leaked out (west = -90,
+> Seattle → Portland = -173.4 instead of 186.6). 4 tests failed, including the user's southwest test.
+> The reference-data tests did **not** fail: `angle_gap` treats -90 and 270 as the same angle, which is
+> right for comparing directions but blind to the output *range*. Lesson: the range test
+> (`test_result_is_always_from_0_up_to_360`) guards the contract separately. Fixed by restoring `% 360`. (reference)
 
 1. **Why does `initial_bearing` return `nan` for identical points instead of 0?**
    - 0 means "north", a real direction. Identical points have no direction, and `nan` says so (D-07).

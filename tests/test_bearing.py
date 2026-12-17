@@ -109,3 +109,19 @@ def test_bad_coordinates_are_rejected() -> None:
         initial_bearing(91, 0, 0, 0)
     with pytest.raises(TypeError, match="lon is None"):
         initial_bearing(0, None, 0, 0)
+
+
+# ---------------------------------------------------------------- user's step 7 tests
+
+
+def test_seattle_to_due_north_is_zero() -> None:
+    assert initial_bearing(47.6, -122.3, 48.6, -122.3) == pytest.approx(0.0, abs=1e-9)
+
+
+def test_southwest_is_between_180_and_270() -> None:
+    assert 180 < initial_bearing(0, 0, -1, -1) < 270
+
+
+def test_two_pairs_give_two_bearings() -> None:
+    bearings = initial_bearing([47.6, 0.0], [-122.3, 0.0], [48.6, 1.0], [-122.3, 1.0])
+    assert bearings.shape == (2,)
