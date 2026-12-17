@@ -494,3 +494,71 @@ def test_input_is_not_modified(seattle_gdf: gpd.GeoDataFrame) -> None: ...
 
 A **fixture** builds test data. pytest sees the argument name `seattle_gdf`, calls the fixture and passes
 in the result, a **fresh copy for every test**, so one test can't spoil another's data.
+
+---
+
+## Step 6 · `trajectory_stats`
+
+**Goal:** turn a raw GPS track (a table of time, lat, lon) into a summary: total distance, duration, mean and
+max speed. Real GPS logs are messy, so the cleaning rules (D-06) matter as much as the math.
+
+### The flow
+
+```text
+trajectory_stats(df, lat_col="lat", lon_col="lon", time_col="time")
+ ├─ _check_input
+ │    ├─ not a DataFrame / empty / missing column     → TypeError / ValueError
+ │    ├─ validate_coords(lat column, lon column)        NaN, out of range → ValueError (original row)
+ │    ├─ time column not datetime                      → TypeError
+ │    └─ a time is NaT                                 → ValueError
+ ├─ _clean
+ │    ├─ Rule 1: sort by time (stable)
+ │    ├─ Rule 2: drop exact duplicates                 → UserWarning "Dropped N ..."
+ │    └─ Rule 3: same time, different place            → ValueError
+ ├─ 1 point left?                                      → 0 m, 0 s, nan, nan
+ └─ segments: geodesic_distance between neighbors, time gaps in seconds → sums, ratios, max
+```
+
+### Concept 1: segments, with slicing
+
+```python
+segment_m = geodesic_distance(lat[:-1], lon[:-1], lat[1:], lon[1:])
+```
+
+For points A, B, C: `lat[:-1]` is `[A, B]` (all but the last) and `lat[1:]` is `[B, C]` (all but the first).
+Pairing them gives the legs A→B and B→C in **one vectorized call**, with no loop. `n` points make `n - 1`
+segments. The time gaps come from `track[time].diff()`, whose first value is `NaT` (nothing before it),
+hence the `[1:]`.
+
+### Concept 2: mean speed is NOT the average of segment speeds
+
+`mean_speed = total distance / total time`. Averaging segment speeds gives the wrong answer when segments
+take different times: 10 minutes at 1 m/s plus 1 minute at 10 m/s averages to 5.5 m/s, but the real
+mean is 1,500 m / 660 s ≈ 2.3 m/s (D-23).
+
+### Concept 3: why each cleaning rule exists
+
+| Rule | Real-world cause | Why this response |
+|---|---|---|
+| Sort by time | logs merged from files, uploads out of order | order doesn't change the truth, so fix it silently |
+| Drop exact duplicates, **warn** | a logger writing the same fix twice | harmless to drop, but the user should know data was removed |
+| Same time, different place → **error** | clock bugs, two devices mixed together | 0 seconds between places = infinite speed; no safe fix exists |
+| Missing time or coordinates → **error** | signal loss | guessing values would invent movement |
+
+### Concept 4: warnings vs errors
+
+`warnings.warn(..., UserWarning, stacklevel=3)` reports a problem **without stopping**. An exception stops
+the program. Use a warning when the function can still give a correct answer. `stacklevel=3` makes the
+warning point to the user's line of code instead of the helper inside pyography. In tests,
+`pytest.warns(UserWarning, match=...)` checks that it fired.
+
+### Concept 5: `nan` for a single point
+
+One point has no movement in time, so speed is **undefined**, not zero. `0.0` would claim "stood still",
+which is a different statement. `nan` ("not a number") means "no answer exists", and `math.isnan` tests
+for it (`nan == nan` is `False`).
+
+### Concept 6: `kind="stable"` sorting
+
+A stable sort keeps rows with equal times in their original order. That makes the result repeatable, which
+matters when Rule 3 reports *which* rows clash.

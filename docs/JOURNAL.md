@@ -350,6 +350,49 @@ the docstring.
 
 ---
 
+## 2026-12-17 · Step 6: `trajectory_stats`
+
+**What was built:** `trajectory_stats` checks the DataFrame (type, emptiness, columns, coordinates, datetime
+type, missing times), then applies the D-06 cleaning rules in order: sort by time, drop exact duplicates
+with a warning, and raise when two rows share a time but not a place. It sums `geodesic_distance` over
+consecutive segments in one vectorized call. Claude wrote 21 tests in `tests/test_trajectory.py`; all 103
+pass. Coordinates are validated *before* sorting, so an error names the row's original position. `TypeError`
+for a non-DataFrame was added to the docstring.
+
+**Study:** [`WALKTHROUGH.md` → Step 6](WALKTHROUGH.md#step-6--trajectory_stats)
+
+### Hands-on: Step 6
+
+**A. Add 3 tests** to `tests/test_trajectory.py`, one per sentence:
+
+1. A track whose points are all at the same place gives a total distance of 0 and a max speed of 0.
+2. Three identical copies of one row warn "Dropped 2" and leave `n_points == 1`.
+3. A time column of plain numbers (`[0, 60, 120]`) raises `TypeError`.
+
+**B. Run** `uv run python -m pytest` (expect `106 passed`) and `uv run ruff check .`, then commit and push.
+
+**C. Find the bug** Claude plants after that.
+
+> *Notes:*
+
+### Quiz: Step 6 (reference)
+
+1. **Why is mean speed total distance ÷ total time, not the average of segment speeds?**
+   - Segments last different amounts of time; a simple average over-weights short, fast segments. Total ÷
+     total is the true average over the whole trip.
+2. **Why drop exact duplicates with a warning, but raise on same time / different place?**
+   - A duplicate is harmless repetition, so dropping it keeps the answer correct (the warning keeps it
+     visible). A clash means infinite speed; no fix is safe, so the user must decide.
+3. **Why does a single point give `nan` speeds instead of 0?**
+   - Speed needs movement over time; with one point it's undefined. 0 would falsely claim "stood still".
+4. **Why are coordinates validated before sorting?**
+   - So an error message names the row's position in the user's original table, not in the sorted copy.
+5. **Explain this line:** `segment_m = geodesic_distance(lat[:-1], lon[:-1], lat[1:], lon[1:])`
+   - `[:-1]` = every point but the last (segment starts); `[1:]` = every point but the first (segment ends).
+     Paired up, they give all n−1 consecutive legs in one vectorized call.
+
+---
+
 ## Interview material
 
 ### STAR stories
