@@ -29,7 +29,7 @@ def geodesic_distance(
 
     Returns:
         Distance in meters: a float for single points, or an array with one distance
-        per pair of points. Identical points give ``0.0``.
+            per pair of points. Identical points give ``0.0``.
 
     Raises:
         TypeError: If a coordinate is ``None`` or not a number.
@@ -61,7 +61,7 @@ def initial_bearing(
 
     Returns:
         Bearing in degrees, from 0 up to (not including) 360: a float for single
-        points, or an array. Identical points have no direction and give ``nan``.
+            points, or an array. Identical points have no direction and give ``nan``.
 
     Raises:
         TypeError: If a coordinate is ``None`` or not a number.

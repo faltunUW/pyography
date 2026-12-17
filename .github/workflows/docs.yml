@@ -1,0 +1,51 @@
+# Docs: build the documentation website on every push (strict, so a broken link fails the build),
+# and publish it to GitHub Pages from the main branch only.
+# Site: https://faltunuw.github.io/pyography/
+# Docs: https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages
+name: Docs
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - name: Install the docs tools exactly as locked
+        run: uv sync --locked --group docs
+      - name: Build (any broken link or anchor fails the build)
+        run: uv run mkdocs build --strict
+        env:
+          NO_MKDOCS_2_WARNING: "1" # hide the Material end-of-life banner (see DECISIONS D-29)
+      - name: Hand the site to the deploy job
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    name: Publish to GitHub Pages
+    if: github.ref == 'refs/heads/main' # only the main branch goes live
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write # publish to Pages
+      id-token: write # prove to Pages that this run is really from this repo (OIDC)
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

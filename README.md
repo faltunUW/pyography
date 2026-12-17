@@ -1,6 +1,9 @@
 # pyography
 
 [![CI](https://github.com/faltunUW/pyography/actions/workflows/ci.yml/badge.svg)](https://github.com/faltunUW/pyography/actions/workflows/ci.yml)
+[![Docs](https://github.com/faltunUW/pyography/actions/workflows/docs.yml/badge.svg)](https://faltunuw.github.io/pyography/)
+
+**Documentation:** <https://faltunuw.github.io/pyography/>
 
 Small, well-tested Python helpers for coordinates, coordinate reference systems (CRS), geodesic distance
 and GPS trajectories.
@@ -14,7 +17,7 @@ fails with a clear message. It doesn't invent any new geometry or projection mat
 ## Build progress
 
 ```
-███████████████░░░░░  75%   (9 of 12 steps done; next: step 10, docs website)
+████████████████░░░░  80%   (step 10 of 12: docs site built; publishing and bug hunt left)
 ```
 
 Each of the 12 steps counts equally (about 8.3%). A step counts as done when its code, tests and bug hunt are finished.
@@ -30,7 +33,7 @@ Each of the 12 steps counts equally (about 8.3%). A step counts as done when its
 | 7 | `initial_bearing` | ✅ Done |
 | 8 | CI on GitHub Actions | ✅ Done |
 | 9 | Seattle example notebook | ✅ Done |
-| 10 | Docs website | ⬜ |
+| 10 | Docs website | 🔄 60%: built; publishing (needs merge to main) and bug hunt left |
 | 11 | Release v0.1.0 to PyPI | ⬜ |
 | 12 | Wrap-up and interview notes | ⬜ |
 
@@ -71,6 +74,7 @@ uv sync                 # create .venv and install the package plus dev tools
 uv run python -m pytest # run the tests
 uv run ruff check .     # lint
 uv run ruff format .    # format
+uv run --group docs mkdocs serve   # preview the docs site at http://127.0.0.1:8000
 ```
 
 ## How this was built

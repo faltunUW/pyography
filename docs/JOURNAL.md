@@ -553,6 +553,50 @@ notebook (E-005 again; fixed by `ruff format` plus one rewrite).
 
 ---
 
+## 2026-12-17 · Step 10: Docs website
+
+**What was built:** `mkdocs.yml` plus five pages (home, user guide, Seattle example, API reference, and the
+existing project notes). The API reference is generated from docstrings with mkdocstrings. GitHub-style
+anchors and `validation: anchors: warn` make `mkdocs build --strict` fail on any broken link.
+`.github/workflows/docs.yml` builds on every push and publishes to GitHub Pages from `main` only (D-30).
+README: docs badge, site link, and a `mkdocs serve` line. Checked with screenshots of the built site.
+
+**Found while building:** (1) all six `Returns:` sections rendered as two rows because continuation lines
+weren't indented, a real docstring bug only the site revealed; fixed in 4 files. (2) The home page's code
+example was cut off on the right; comments shortened. (3) Links to headings didn't resolve because mkdocs
+and GitHub make anchors differently; switched to GitHub-style slugs. (4) Material for MkDocs announced its end
+of life (May 2027); kept as planned and recorded as D-29. (5) `ruff format` reformatted the docs' code
+examples (E-006 again).
+
+**Study:** [`WALKTHROUGH.md` → Step 10](WALKTHROUGH.md#step-10--docs-website)
+
+### Hands-on: Step 10
+
+**A. Publish:** merge `main-qzsxwy` into `main` (a pull request), turn on GitHub Pages (Settings → Pages →
+Source: **GitHub Actions**), and open <https://faltunuw.github.io/pyography/>.
+
+**B. Find the bug** Claude plants in the docs.
+
+> *Notes:*
+
+### Quiz: Step 10 (reference)
+
+1. **Why generate the API reference from docstrings instead of writing it by hand?**
+   - One source of truth: the docs change when the code's docstrings change, so they can't drift out of date.
+2. **What did building the site reveal that tests and ruff couldn't?**
+   - Unindented continuation lines in `Returns:` sections, which a docstring parser reads as extra return
+     values. Valid Python, wrong documentation.
+3. **What does `--strict` add, and why use it in CI?**
+   - It fails the build on any warning, including broken links and anchors, so a broken site is never
+     published.
+4. **Why build on every branch but deploy only from `main`?**
+   - Every change is checked early, but the public site only reflects merged, reviewed work.
+5. **Explain this line:** `id-token: write`
+   - It lets the deploy job request a short-lived OIDC token proving it's this repo's workflow, so GitHub Pages
+     accepts the upload without any stored password.
+
+---
+
 ## Interview material
 
 ### STAR stories

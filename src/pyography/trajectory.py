@@ -56,7 +56,7 @@ def trajectory_stats(
 
     Returns:
         A ``TrajectoryStats``. A single point gives zero distance and duration, and
-        ``nan`` speeds, because speed is undefined without movement in time.
+            ``nan`` speeds, because speed is undefined without movement in time.
 
     Raises:
         ValueError: If ``df`` is empty, a named column is missing, a value is missing or

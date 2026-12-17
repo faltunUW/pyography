@@ -185,3 +185,21 @@ Questions Q17–Q32 refer to the planning rounds in [`PLAN.md`](PLAN.md).
 - **Changed from:** Q21 / D-01, which set this function aside as the user's own code.
 - **Honesty note:** for interviews, all six functions should be described as built with AI pair-programming,
   with design decisions and reviews by the user, as the README already says.
+
+### D-29 · Keep Material for MkDocs for now, despite its end-of-life notice (step 10, 2026-12-17)
+- **Decision:** Build the site with `mkdocs-material` + `mkdocstrings`, as planned (PLAN §2).
+- **Context:** at build time, Material printed: *"Material for MkDocs reaches end of life on May 5, 2027…
+  Zensical is its maintained successor, built by the same team."* Critical fixes and security updates
+  continue until then, and Zensical reads the existing `mkdocs.yml`.
+- **Why keep it:** it works today, it's what the plan settled, and the site is small, so a later move to
+  Zensical is a short, low-risk job. The banner is hidden in CI with `NO_MKDOCS_2_WARNING=1`.
+- **Revisit:** before May 2027, or if a Material release stops working.
+
+### D-30 · The docs site is built on every push but published only from `main` (step 10, 2026-12-17)
+- **Decision:** `.github/workflows/docs.yml` runs `mkdocs build --strict` on every push and pull request,
+  and deploys to GitHub Pages only when the push is to `main`.
+- **Why:** a broken link or a docstring that won't render fails the build on any branch, but the public
+  site only changes when work is merged. GitHub's `github-pages` environment also only accepts deploys
+  from the default branch by default.
+- **Anchors:** headings use GitHub-style anchors (`pymdownx.slugs`), so the same `#step-4--…` links work on
+  GitHub and on the site, and `validation: anchors: warn` makes a broken one fail the strict build.

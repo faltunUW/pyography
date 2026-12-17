@@ -34,7 +34,7 @@ def to_crs(geoms: Reprojectable, dst: CRSLike, src: CRSLike | None = None) -> Re
 
     Returns:
         A new object of the same type as ``geoms``, in the ``dst`` CRS. The input is
-        not modified.
+            not modified.
 
     Raises:
         TypeError: If ``geoms`` is not a GeoDataFrame, GeoSeries or Shapely geometry.
@@ -108,7 +108,7 @@ def utm_crs_for(lat: float, lon: float) -> int:
 
     Returns:
         The EPSG code: 326xx in the northern hemisphere, 327xx in the southern, where xx
-        is the zone number. Seattle (47.6, -122.3) gives 32610 (zone 10N).
+            is the zone number. Seattle (47.6, -122.3) gives 32610 (zone 10N).
 
     Raises:
         TypeError: If a coordinate is ``None`` or not a number.

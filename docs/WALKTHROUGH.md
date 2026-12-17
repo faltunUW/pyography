@@ -757,3 +757,68 @@ uv run jupyter nbconvert --to notebook --execute --inplace examples/seattle_demo
 
 Runs every cell top to bottom in a fresh kernel and saves the outputs. It's the proof that the notebook works
 from a clean start, not only in the order someone happened to click cells. Ruff also lints notebooks.
+
+---
+
+## Step 10 · Docs website
+
+**Goal:** a public documentation site whose API pages are generated from the docstrings, so the docs can't
+drift away from the code, rebuilt and checked on every push and published to GitHub Pages from `main`.
+
+### The files
+
+| File | Role |
+|---|---|
+| `mkdocs.yml` | site settings: theme, menu (`nav`), plugins, Markdown extensions |
+| `docs/index.md`, `guide.md`, `example.md` | hand-written pages: home, user guide, Seattle example |
+| `docs/api.md` | four lines of `::: pyography.<name>` each; mkdocstrings fills in the rest |
+| `docs/DECISIONS.md` … `PLAN.md` | the existing project notes, published as-is under "Project notes" |
+| `.github/workflows/docs.yml` | build on every push; publish from `main` |
+| `pyproject.toml` → `docs` group | mkdocs-material, mkdocstrings |
+
+### Concept 1: docs generated from docstrings
+
+```markdown
+::: pyography.geodesic_distance
+```
+
+mkdocstrings imports nothing; it **reads the source code** (with the `griffe` library), finds the function,
+and renders its signature, type hints and Google-style docstring as a page section with tables for
+parameters, returns and raises. Change the docstring and the site changes on the next build.
+
+### Concept 2: the website found a docstring bug
+
+Google style needs **continuation lines indented** inside `Returns:`. Ours weren't, so every function's
+return value showed up as **two** rows. Python and ruff were fine with it; only a tool that *parses*
+docstrings noticed. Fixed by indenting 6 lines across 4 files, then checked by counting the table rows.
+
+### Concept 3: `mkdocs build --strict`
+
+Strict mode turns every warning into a build failure: a page missing from the menu, a broken link, or (with
+`validation: anchors: warn`) a link to a heading that doesn't exist. In CI, that means a broken link can't be
+published.
+
+### Concept 4: heading anchors (slugs)
+
+A link like `WALKTHROUGH.md#step-4--geodesic_distance--utm_crs_for` points at a heading by its **slug**: the
+heading lowercased, with punctuation removed and spaces turned into `-`. GitHub and mkdocs make slugs
+slightly differently, so `pymdownx.slugs.slugify` is set to match GitHub. One link format works in both.
+
+### Concept 5: the two-job publish workflow
+
+```text
+build  (every push)  → uv sync --group docs → mkdocs build --strict → [main only] upload site/
+deploy (main only)   → deploy-pages → https://faltunuw.github.io/pyography/
+```
+
+The deploy job alone gets `pages: write` and `id-token: write`; `id-token` lets GitHub Pages verify, with
+a short-lived OIDC token instead of a stored password, that the upload really came from this repo's
+workflow. Step 11's PyPI trusted publishing uses the same idea.
+
+### Concept 6: previewing locally
+
+```bash
+uv run --group docs mkdocs serve
+```
+
+Starts a local web server at <http://127.0.0.1:8000> that rebuilds the site every time a file is saved.
