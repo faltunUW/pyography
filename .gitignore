@@ -23,6 +23,8 @@ site/
 
 # Data: never committed. Download it with scripts/ instead.
 data/
+# Exception: small reference files the tests need (see TROUBLESHOOTING E-013).
+!tests/data/
 
 # Editors and OS
 .vscode/

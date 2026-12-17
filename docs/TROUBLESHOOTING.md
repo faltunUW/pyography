@@ -43,9 +43,11 @@ Most errors are found faster by asking these questions, in order:
 | [E-010](#e-010--ruff-ruf003-ambiguous--and-ruf043-regex-metacharacters-in-match) | `RUF003 ambiguous` · `RUF043 metacharacters` | ruff | 5 |
 | [E-011](#e-011--a-tests-expected-number-was-wrong-not-the-code) | `AssertionError` · wrong expected value | pytest | 5 |
 | [E-012](#e-012--bearings-disagree-with-reference-data-for-nearly-antipodal-points) | `test_matches_geographiclib_reference_azimuths` · antipodal | geometry / pytest | 7 |
+| [E-013](#e-013--tests-pass-locally-but-fail-in-ci-filenotfounderror-for-testsdata) | `FileNotFoundError` · `tests/data` · works locally, fails in CI | git / CI | 8 |
 | [N-001](#n-001--lf-will-be-replaced-by-crlf) | `LF will be replaced by CRLF` | git | 1 |
 | [N-002](#n-002--resolved-19-packages--checked-17-packages) | `Resolved 19 packages` · `Checked 17 packages` | uv | 1 |
 | [N-003](#n-003--first-test-run-takes-20-seconds) | slow first `pytest` run · `passed in 20` | Python / Windows | 2 |
+| [N-004](#n-004--build_systemrequires--does-not-contain-the-current-uv-version) | `build_system.requires` · `does not contain the current uv version` | uv / CI | 8 |
 
 **E-** entries are real errors. **N-** entries are messages that look alarming but aren't problems.
 
@@ -258,6 +260,23 @@ Most errors are found faster by asking these questions, in order:
 
 ---
 
+### E-013 · Tests pass locally but fail in CI: `FileNotFoundError` for `tests/data/`
+- **Date / who:** 2026-12-17 · Claude · Step 8, first CI run
+- **Symptom:** lint passed, but all 4 test jobs failed on GitHub with:
+  ```
+  FileNotFoundError: [Errno 2] No such file or directory: '/home/runner/work/pyography/pyography/tests/data/geodtest_subset.csv'
+  ```
+- **Layer:** git (`.gitignore`), revealed by CI.
+- **Cause:** `.gitignore` has `data/` to keep downloaded datasets out of the repo (plan Q24). The pattern has
+  no leading `/`, so it matches a `data` folder **anywhere**, including `tests/data/`. The reference file
+  from step 4 was never committed; it existed only on the machine that created it. The classic "works on
+  my machine" bug.
+- **Fix:** added the exception `!tests/data/` to `.gitignore` and committed the file.
+- **Prevent:** after adding a new file, check `git status` shows it (or `git check-ignore -v <file>` to see
+  which rule hides it). CI runs on a fresh copy of the repo, so it catches this every time.
+
+---
+
 ## Not actually errors
 
 ### N-001 · `LF will be replaced by CRLF`
@@ -284,6 +303,13 @@ Most errors are found faster by asking these questions, in order:
   Concept 7).
 
 ---
+
+### N-004 · `build_system.requires ... does not contain the current uv version`
+- **Seen:** 2026-12-17, in the CI log (step 8):
+  `warning: build_system.requires = ["uv-build>=0.11.7,<0.12.0"] does not contain the current uv version 0.13.17`
+- **Meaning:** CI installs the newest uv (0.13), while `pyproject.toml` asks for the `uv_build` backend from
+  the 0.11 series, the version used locally. uv just downloads that backend, so the build still works.
+- **Action:** none needed. When you upgrade uv locally (`uv self update`), also raise the `uv_build` range.
 
 ## Template for new entries
 
