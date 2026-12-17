@@ -14,7 +14,7 @@ fails with a clear message. It doesn't invent any new geometry or projection mat
 ## Build progress
 
 ```
-████████████░░░░░░░░  63%   (step 8 of 12: CI built and green; your check and bug hunt left)
+█████████████░░░░░░░  67%   (8 of 12 steps done; next: step 9, Seattle example notebook)
 ```
 
 Each of the 12 steps counts equally (about 8.3%). A step counts as done when its code, tests and bug hunt are finished.
@@ -28,7 +28,7 @@ Each of the 12 steps counts equally (about 8.3%). A step counts as done when its
 | 5 | `to_crs` | ✅ Done |
 | 6 | `trajectory_stats` | ✅ Done |
 | 7 | `initial_bearing` | ✅ Done |
-| 8 | CI on GitHub Actions | 🔄 60%: built and green; your check and bug hunt left |
+| 8 | CI on GitHub Actions | ✅ Done |
 | 9 | Seattle example notebook | ⬜ |
 | 10 | Docs website | ⬜ |
 | 11 | Release v0.1.0 to PyPI | ⬜ |

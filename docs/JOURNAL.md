@@ -470,7 +470,15 @@ jobs. Then click **Run workflow** (choose branch `main-qzsxwy`) to start one by 
 
 **B. Find the bug** Claude plants: a commit that turns CI red. Read the failing job's log to find it.
 
-> *Notes:*
+> *Notes (2026-12-17):* The user opened the Actions page and read the run history (#1 red, #2–#3 green).
+> "Run workflow" isn't shown yet: GitHub only offers it for workflows on the default branch (`main`).
+> Planted bug (run #4, commit "refactor: use modern type alias syntax"): `type FloatOrArray = ...` in
+> `_types.py`. The user asked for the answer. **Lint ❌ and Python 3.11 ❌, while 3.12–3.14 ✅.** The `type`
+> statement only exists from Python 3.12, but `pyproject.toml` promises 3.11+. The 3.11 log:
+> `SyntaxError: invalid syntax` at `_types.py` line 15; ruff: `Cannot use type alias statement on Python 3.11
+> (syntax was added in Python 3.12)`, because `target-version = "py311"`. Lesson: testing only on your own
+> Python (3.13) would have shipped a package that crashes on import for 3.11 users; the matrix caught it.
+> Fixed by restoring `FloatOrArray: TypeAlias = ...`.
 
 ### Quiz: Step 8 (reference)
 
