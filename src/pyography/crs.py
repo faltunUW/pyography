@@ -1,9 +1,12 @@
 """Coordinate reference systems (CRS): reprojecting data and picking a UTM zone."""
 
+import math
+
 import geopandas as gpd
 from shapely.geometry.base import BaseGeometry
 
 from pyography._types import CRSLike
+from pyography.validate import validate_coords
 
 # UTM is only defined between these latitudes; the polar regions use a different system (UPS).
 UTM_LAT_MIN, UTM_LAT_MAX = -80.0, 84.0
@@ -57,4 +60,43 @@ def utm_crs_for(lat: float, lon: float) -> int:
         ValueError: If a coordinate is NaN or out of range, or the latitude is outside
             UTM's -80 to 84 band.
     """
-    raise NotImplementedError("utm_crs_for is built in step 4.")
+    lat_a, lon_a = validate_coords(lat, lon)
+    if lat_a.ndim != 0:
+        raise TypeError(
+            f"utm_crs_for takes a single point, but lat has shape {lat_a.shape}; "
+            "call it once per point."
+        )
+    lat_f, lon_f = float(lat_a), float(lon_a)
+    if not UTM_LAT_MIN <= lat_f <= UTM_LAT_MAX:
+        raise ValueError(
+            f"lat is {lat_f:g}, outside UTM's range {UTM_LAT_MIN:g} to {UTM_LAT_MAX:g}; "
+            "polar areas use the UPS system instead."
+        )
+
+    zone = _utm_zone(lat_f, lon_f)
+    # EPSG codes: 32601-32660 for the northern hemisphere, 32701-32760 for the southern.
+    base = 32600 if lat_f >= 0 else 32700
+    return base + zone
+
+
+def _utm_zone(lat: float, lon: float) -> int:
+    """Return the UTM zone number (1-60) for a point, including the Norway/Svalbard exceptions."""
+    # Regular rule: 6-degree strips counted eastward from -180. Zone 1 is -180 to -174.
+    # min(..., 60) puts lon = 180 exactly into zone 60 instead of a nonexistent zone 61.
+    zone = min(math.floor((lon + 180) / 6) + 1, 60)
+
+    # Exception 1, southwest Norway: zone 32 is widened west to cover the coast.
+    if 56 <= lat < 64 and 3 <= lon < 12:
+        return 32
+
+    # Exception 2, Svalbard: zones 31, 33, 35 and 37 are widened; 32, 34 and 36 aren't used.
+    if 72 <= lat <= 84 and 0 <= lon < 42:
+        if lon < 9:
+            return 31
+        if lon < 21:
+            return 33
+        if lon < 33:
+            return 35
+        return 37
+
+    return zone

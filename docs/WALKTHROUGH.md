@@ -342,3 +342,76 @@ traceback then shows both, with "The above exception was the direct cause of…"
 - **`pytest.raises(TypeError, match="lat is None")`** checks the error *type* **and** its *message*.
   `match` is a regular expression, so characters like `(` must be escaped as `\(`.
 - **`np.testing.assert_array_equal`** compares whole arrays and prints the differing positions on failure.
+
+---
+
+## Step 4 · `geodesic_distance` + `utm_crs_for`
+
+**Goal:** the first two functions that do real geography. Both start by calling `validate_coords`, so they
+never repeat input checks.
+
+### The flow
+
+```text
+geodesic_distance(lat1, lon1, lat2, lon2)          utm_crs_for(lat, lon)
+ ├─ _validate_two_points(...)                       ├─ validate_coords(lat, lon)
+ │   ├─ validate_coords(lat1, lon1)                 ├─ array? → TypeError (one point only)
+ │   ├─ validate_coords(lat2, lon2)                 ├─ lat outside -80..84? → ValueError
+ │   └─ np.broadcast_arrays(all four)               ├─ _utm_zone(lat, lon) → 1..60
+ ├─ _WGS84.inv(lon1, lat1, lon2, lat2)  ← lon first!└─ 32600 + zone (north) / 32700 + zone (south)
+ └─ _float_or_array(distance)
+```
+
+### Concept 1: why an ellipsoid, not a sphere
+
+The Earth is slightly squashed: about 21 km wider at the equator than pole to pole. **WGS84** is the
+ellipsoid GPS uses. The popular *haversine* formula assumes a sphere and can be off by up to ~0.5%
+(5 km per 1,000 km). `pyproj.Geod` uses Karney's algorithm, accurate to a few nanometers.
+Docs: <https://pyproj4.github.io/pyproj/stable/api/geod.html>
+
+### Concept 2: the one place lat/lon order flips
+
+```python
+_, _, distance_m = _WGS84.inv(lon1_a, lat1_a, lon2_a, lat2_a)
+```
+
+PyProj's `Geod.inv` takes **longitude first** (x, y order). pyography always takes **lat first** (D-03).
+Keeping the swap in one line, with a comment, is exactly how mixed-up coordinates are prevented.
+`inv` ("inverse problem": two points → distance) returns three things: the forward azimuth, the back
+azimuth and the distance. `_` is Python's name for "a value I don't need".
+
+### Concept 3: the antimeridian
+
+179.9° and -179.9° are 0.2° apart across the date line. Naive code subtracts (179.9 − (−179.9) = 359.8°)
+and goes the long way round. A real geodesic solver doesn't, and the test
+`test_crossing_the_antimeridian_takes_the_short_way` proves it (about 22 km, not 40,000 km).
+
+### Concept 4: UTM zones
+
+UTM cuts the Earth into **60 strips, each 6° wide**, numbered eastward from -180°. Each strip has its own
+flat map in meters with little distortion. That's why you project to UTM before measuring areas or buffers.
+
+```python
+zone = min(math.floor((lon + 180) / 6) + 1, 60)
+```
+
+- `lon + 180` shifts -180..180 to 0..360; `/ 6` counts strips; `+ 1` because zones start at 1.
+- `math.floor` rounds *down*, so a point exactly on an edge belongs to the zone to the east.
+- `min(..., 60)`: lon = 180 would give 61, which doesn't exist.
+
+Two historical exceptions widen zones so a country isn't split awkwardly: **southwest Norway** (zone 32)
+and **Svalbard** (zones 31, 33, 35, 37). EPSG codes are `326xx` north and `327xx` south.
+Why a formula and not PyProj's database search: see DECISIONS D-26.
+
+### Concept 5: testing against reference data
+
+`tests/data/geodtest_subset.csv` holds 100 geodesics published by GeographicLib's author (D-27).
+`pd.read_csv(..., comment="#")` skips the header notes, and
+
+```python
+np.testing.assert_allclose(got, ref["s12"], rtol=0, atol=0.001)
+```
+
+checks all 100 distances at once to within 1 mm. `atol` = absolute tolerance (meters here), `rtol` =
+relative tolerance (a fraction), set to 0 so only the 1 mm rule applies. `pytest.approx` does the same job
+for single values.

@@ -159,3 +159,21 @@ Questions Q17–Q32 refer to the planning rounds in [`PLAN.md`](PLAN.md).
 - **Why:** The user asked to move faster. The hands-on parts (writing tests, running them, finding the planted
   bug) build the practical skill; the quiz now serves as a study sheet.
 - **Changed from:** D-19, where the user answered the quiz and Claude gave feedback.
+
+### D-26 · `utm_crs_for` computes the zone with the standard formula (step 4, 2026-12-17)
+- **Decision:** The zone number comes from the 6-degree formula plus the two published exceptions (southwest
+  Norway, Svalbard), written out in `_utm_zone`, instead of searching PyProj's CRS database.
+- **Why:** The database search (`pyproj.database.query_utm_crs_info`) returns *every* zone whose area touches
+  the point, so a point on a zone edge gets two answers, and it doesn't apply the Norway/Svalbard exceptions.
+  The formula always gives exactly one answer, and each rule is readable and testable. A test still checks
+  every returned code against PyProj, so a typo can't produce a code that doesn't exist.
+- **Changed from:** the plan's "PyProj CRS database" approach (PLAN §4).
+- **Points on a zone edge** go to the zone to the east (lon = -120 → zone 11), except lon = 180, which stays
+  in zone 60.
+
+### D-27 · Distances are checked against GeographicLib's own test data (step 4, 2026-12-17)
+- **Decision:** `tests/data/geodtest_subset.csv` holds 100 rows (every 100th) of `GeodTest-short.dat`, the
+  published reference set from GeographicLib's author. Every distance must match to within 1 mm.
+- **Why:** Comparing against values computed independently by the field's reference implementation is
+  stronger proof than hand-picked examples, and it's what PLAN §2 promised. 100 rows keeps the repo small
+  and the test fast.

@@ -243,6 +243,56 @@ as TROUBLESHOOTING E-009.
 
 ---
 
+## 2026-12-17 · Step 4: `geodesic_distance` + `utm_crs_for`
+
+**What was built:** `geodesic_distance` measures the true distance on the WGS84 ellipsoid with
+`pyproj.Geod.inv` (lat/lon swapped to PyProj's lon/lat in one commented line), for single points or arrays.
+`utm_crs_for` returns the UTM EPSG code, including the Norway and Svalbard exceptions, and rejects latitudes
+outside -80 to 84. Claude wrote 33 tests in `tests/test_distance.py` and `tests/test_crs.py`, including 100
+rows of GeographicLib's official reference data (all within 1 mm). 60 tests pass.
+
+**Decisions:** D-26 (zone formula instead of a database search), D-27 (GeographicLib reference subset).
+
+**Found while building:** a test docstring was too long for ruff (E501, already TROUBLESHOOTING E-005).
+
+**Study:** [`WALKTHROUGH.md` → Step 4](WALKTHROUGH.md#step-4--geodesic_distance--utm_crs_for)
+
+### Hands-on: Step 4
+
+**A. Add 3 tests**, one per sentence:
+
+1. *(test_distance.py)* The distance from the equator (0, 0) to the North Pole (90, 0) is about 10,001,966 m
+   (within 1 m).
+2. *(test_distance.py)* Passing a list of 2 start points and a list of 2 end points returns an array of 2
+   distances.
+3. *(test_crs.py)* Oslo (59.9, 10.75) is in zone 32 north, so it returns `32632`.
+
+**B. Run** `uv run python -m pytest` (expect `63 passed`) and `uv run ruff check .`, then commit and push.
+
+**C. Find the bug** Claude plants after that.
+
+> *Notes:*
+
+### Quiz: Step 4 (reference)
+
+1. **Why use the WGS84 ellipsoid instead of the haversine formula?**
+   - Haversine assumes a perfect sphere; the Earth is flattened (≈21 km). Errors reach ~0.5%. WGS84 is what
+     GPS uses, so results match GPS and survey tools.
+2. **What does `Geod.inv` return, and why do we ignore two of the values?**
+   - Forward azimuth, back azimuth, distance. Only distance is needed here; the forward azimuth comes back in
+     step 7 (`initial_bearing`).
+3. **Why is the antimeridian a classic bug source?**
+   - Subtracting longitudes across ±180° gives ~360° instead of a small gap. A proper geodesic solver handles
+     the wrap-around; naive math goes the long way round the planet.
+4. **Why does `utm_crs_for` reject arrays but `geodesic_distance` accepts them?**
+   - It returns one EPSG integer; many points could fall in different zones, so one answer would be wrong for
+     some. Distance has one answer per pair, so arrays map naturally to arrays.
+5. **Explain this line:** `zone = min(math.floor((lon + 180) / 6) + 1, 60)`
+   - Shift longitude to 0..360, count 6° strips, round down (edge points go east), add 1 since zones start at
+     1, and cap at 60 because lon = 180 would otherwise give a nonexistent zone 61.
+
+---
+
 ## Interview material
 
 ### STAR stories
