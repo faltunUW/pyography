@@ -160,3 +160,30 @@ def test_out_of_range_coordinate_raises_value_error(walk: pd.DataFrame) -> None:
 def test_not_a_dataframe_raises_type_error() -> None:
     with pytest.raises(TypeError, match="expected a pandas DataFrame"):
         trajectory_stats([[47.6, -122.3]])
+
+
+# ---------------------------------------------------------------- user's step 6 tests
+
+
+def test_standing_still_gives_zero_distance_and_zero_max_speed() -> None:
+    still = make_track(
+        ["2026-01-01 10:00", "2026-01-01 10:01", "2026-01-01 10:02"],
+        [47.6, 47.6, 47.6],
+        [-122.3, -122.3, -122.3],
+    )
+    stats = trajectory_stats(still)
+    assert stats.total_distance_m == 0.0
+    assert stats.max_speed_mps == 0.0
+
+
+def test_three_identical_rows_warn_and_leave_one_point() -> None:
+    triple = make_track(["2026-01-01 10:00"] * 3, [47.6] * 3, [-122.3] * 3)
+    with pytest.warns(UserWarning, match="Dropped 2"):
+        stats = trajectory_stats(triple)
+    assert stats.n_points == 1
+
+
+def test_numeric_time_column_raises_type_error() -> None:
+    numeric = pd.DataFrame({"time": [0, 60, 120], "lat": [47.6] * 3, "lon": [-122.3] * 3})
+    with pytest.raises(TypeError):
+        trajectory_stats(numeric)

@@ -373,9 +373,12 @@ for a non-DataFrame was added to the docstring.
 
 **C. Find the bug** Claude plants after that.
 
-> *Notes:*
-
-### Quiz: Step 6 (reference)
+> *Notes (2026-12-17):* At the user's request, Claude did A–C in the chat with the output shown. 106 tests
+> pass. Planted bug: Rule 1 (sort by time) deleted from `_clean`. Only **1** test failed
+> (`test_unsorted_rows_give_the_same_result`); every other test uses already-sorted data. On a shuffled
+> track the result was nonsense: 445 m instead of 333 m, a duration of **-60 s** and a mean speed of
+> **-7.4 m/s**. Lesson: one well-aimed test can be the only guard on a rule, and impossible outputs
+> (negative time) are a sign a cleaning step is missing. Fixed by restoring the sort. (reference)
 
 1. **Why is mean speed total distance ÷ total time, not the average of segment speeds?**
    - Segments last different amounts of time; a simple average over-weights short, fast segments. Total ÷
