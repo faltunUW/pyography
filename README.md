@@ -12,7 +12,7 @@ fails with a clear message. It doesn't invent any new geometry or projection mat
 ## Build progress
 
 ```
-███████░░░░░░░░░░░░░  38%   (step 5 of 12: to_crs, your tests and bug hunt left)
+████████░░░░░░░░░░░░  42%   (5 of 12 steps done; next: step 6, trajectory_stats)
 ```
 
 Each of the 12 steps counts equally (about 8.3%). A step counts as done when its code, tests and bug hunt are finished.
@@ -23,7 +23,7 @@ Each of the 12 steps counts equally (about 8.3%). A step counts as done when its
 | 2 | Contracts (signatures and docstrings) | ✅ Done |
 | 3 | `validate_coords` | ✅ Done |
 | 4 | `geodesic_distance` + `utm_crs_for` | ✅ Done |
-| 5 | `to_crs` | 🔄 60%: built and tested; your 3 tests and bug hunt left |
+| 5 | `to_crs` | ✅ Done |
 | 6 | `trajectory_stats` | ⬜ |
 | 7 | `initial_bearing` (written by me) | ⬜ |
 | 8 | CI on GitHub Actions | ⬜ |

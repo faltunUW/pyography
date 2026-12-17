@@ -488,6 +488,7 @@ one `(N, 2)` array, passes it to your function, and rebuilds the same shape with
 @pytest.fixture
 def seattle_gdf() -> gpd.GeoDataFrame: ...
 
+
 def test_input_is_not_modified(seattle_gdf: gpd.GeoDataFrame) -> None: ...
 ```
 

@@ -324,7 +324,12 @@ the docstring.
 
 **C. Find the bug** Claude plants after that.
 
-> *Notes:*
+> *Notes (2026-12-17):* At the user's request, Claude did A–C in the chat with the output shown. 82 tests
+> pass. Planted bug: `always_xy=False` in `_reproject_geometry`. 6 tests failed, and Seattle became
+> `POINT (Infinity Infinity)`: PyProj read x = -122 as a latitude. The GeoDataFrame tests still passed,
+> because GeoPandas sets the axis order itself, which shows why Shapely and GeoPandas inputs each need
+> their own tests. Fixed by restoring `always_xy=True`. Also: `ruff format` flagged a code example in
+> WALKTHROUGH.md (already TROUBLESHOOTING E-006); fixed with `uv run ruff format docs/WALKTHROUGH.md`.
 
 ### Quiz: Step 5 (reference)
 

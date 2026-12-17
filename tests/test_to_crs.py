@@ -138,3 +138,24 @@ def test_invalid_crs_raises_crs_error() -> None:
 def test_wrong_input_type_raises_type_error() -> None:
     with pytest.raises(TypeError, match="geoms is a list"):
         to_crs([SEATTLE_LON, SEATTLE_LAT], 32610, src=4326)
+
+
+# ---------------------------------------------------------------- user's step 5 tests
+
+
+def test_web_mercator_matches_pyproj() -> None:
+    got = to_crs(Point(SEATTLE_LON, SEATTLE_LAT), "EPSG:3857", src="EPSG:4326")
+    x, y = pyproj_direct(SEATTLE_LON, SEATTLE_LAT, "EPSG:3857")
+    assert got.x == pytest.approx(x, abs=1e-6)
+    assert got.y == pytest.approx(y, abs=1e-6)
+
+
+def test_linestring_keeps_its_3_points() -> None:
+    line = LineString([(-122.33, 47.61), (-122.32, 47.62), (-122.31, 47.63)])
+    out = to_crs(line, 32610, src=4326)
+    assert len(out.coords) == 3
+
+
+def test_none_raises_type_error() -> None:
+    with pytest.raises(TypeError):
+        to_crs(None, 32610, src=4326)
