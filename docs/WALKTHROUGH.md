@@ -415,3 +415,81 @@ np.testing.assert_allclose(got, ref["s12"], rtol=0, atol=0.001)
 checks all 100 distances at once to within 1 mm. `atol` = absolute tolerance (meters here), `rtol` =
 relative tolerance (a fraction), set to 0 so only the 1 mm rule applies. `pytest.approx` does the same job
 for single values.
+
+---
+
+## Step 5 · `to_crs`
+
+**Goal:** move map data from one coordinate system to another, e.g. from lat/lon degrees (EPSG:4326) to
+UTM meters (EPSG:32610), so lengths and areas can be measured. Same type in, same type out.
+
+### The flow
+
+```text
+to_crs(geoms, dst, src=None)
+ ├─ CRS.from_user_input(dst / src)     "EPSG:32610", 32610 or a CRS object → CRS (bad → CRSError)
+ ├─ GeoDataFrame / GeoSeries?  → _reproject_geopandas
+ │    ├─ no .crs and no src         → ValueError
+ │    ├─ no .crs but src given      → set_crs(src)  (a copy)
+ │    ├─ src disagrees with .crs    → ValueError
+ │    └─ geoms.to_crs(dst)          (GeoPandas does the work, returns a new object)
+ ├─ Shapely geometry?          → _reproject_geometry
+ │    ├─ no src                     → ValueError (a bare geometry has no CRS)
+ │    └─ Transformer(always_xy=True) + shapely.transform
+ └─ anything else              → TypeError
+```
+
+### Concept 1: what a CRS is
+
+A **coordinate reference system** says what the numbers in a coordinate *mean*. `(-122.33, 47.61)` in
+EPSG:4326 is degrees on the WGS84 ellipsoid. `(550200, 5272749)` in EPSG:32610 is meters east and north
+in UTM zone 10N. Same place, different numbers. Mixing two CRSs without converting is the most common
+GIS error: the data lands in the ocean, or distances come out in degrees.
+
+### Concept 2: `always_xy=True` and the axis-order trap
+
+The official EPSG:4326 definition lists **latitude first**. Shapely geometries store **x first**, and by
+GIS convention x = longitude. PyProj follows the official order unless told otherwise:
+
+```python
+Transformer.from_crs(src, dst, always_xy=True)
+```
+
+`always_xy=True` means "x is longitude, y is latitude, whatever the CRS definition says". Without it,
+Seattle's x = -122 would be read as a latitude, which is impossible, and the result would be `inf`.
+The test `test_x_is_always_longitude_even_for_epsg_4326` guards this.
+Docs: <https://pyproj4.github.io/pyproj/stable/gotchas.html#axis-order-changes-in-proj-6>
+
+### Concept 3: never guess a missing CRS
+
+If a GeoDataFrame has no CRS and no `src` is given, `to_crs` **refuses** instead of assuming EPSG:4326.
+A guess that's wrong produces believable but wrong coordinates, with no error. Refusing loudly is the
+same idea as D-24 (fail loudly, never silently).
+
+### Concept 4: don't modify the caller's data
+
+`set_crs` and `to_crs` in GeoPandas return **new** objects by default. `test_input_is_not_modified`
+proves the original keeps its CRS and coordinates. Functions that change their inputs cause bugs far from
+where they happen.
+
+### Concept 5: `shapely.transform` and a `lambda`
+
+```python
+shapely.transform(geom, lambda xy: _transform_xy(transformer, xy))
+```
+
+`shapely.transform` collects every coordinate of a geometry (a point, a line, a polygon with holes) into
+one `(N, 2)` array, passes it to your function, and rebuilds the same shape with the new coordinates.
+`lambda xy: ...` is a tiny unnamed function: here it just forwards the array along with the transformer.
+
+### Concept 6: pytest fixtures
+
+```python
+@pytest.fixture
+def seattle_gdf() -> gpd.GeoDataFrame: ...
+
+def test_input_is_not_modified(seattle_gdf: gpd.GeoDataFrame) -> None: ...
+```
+
+A **fixture** builds test data. pytest sees the argument name `seattle_gdf`, calls the fixture and passes
+in the result, a **fresh copy for every test**, so one test can't spoil another's data.

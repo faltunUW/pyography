@@ -298,6 +298,53 @@ rows of GeographicLib's official reference data (all within 1 mm). 60 tests pass
 
 ---
 
+## 2026-12-17 · Step 5: `to_crs`
+
+**What was built:** `to_crs(geoms, dst, src=None)` reprojects a GeoDataFrame, GeoSeries or single Shapely
+geometry and returns the same type. GeoPandas objects use their own CRS (checked against `src` if both are
+given); bare geometries require `src`. Axis order is forced to x = longitude (`always_xy=True`). Missing,
+conflicting or invalid CRSs raise clear errors, and the input is never modified. Claude wrote 16 tests in
+`tests/test_to_crs.py`, including the PLAN's check against PyProj called directly (within 1e-6 m). 79 tests pass.
+
+**Found while building:** TROUBLESHOOTING E-010 (ruff `RUF003`/`RUF043`) and E-011 (a test expected 8 million
+m² instead of 83 million: the test was wrong, not the code). Also added `TypeError` for unsupported input to
+the docstring.
+
+**Study:** [`WALKTHROUGH.md` → Step 5](WALKTHROUGH.md#step-5--to_crs)
+
+### Hands-on: Step 5
+
+**A. Add 3 tests** to `tests/test_to_crs.py`, one per sentence:
+
+1. Reprojecting Seattle to Web Mercator (`"EPSG:3857"`) matches `pyproj_direct` to within 1e-6 m.
+2. A `LineString` with 3 points still has 3 points after reprojecting to 32610.
+3. Passing `None` as `geoms` raises `TypeError`.
+
+**B. Run** `uv run python -m pytest` (expect `82 passed`) and `uv run ruff check .`, then commit and push.
+
+**C. Find the bug** Claude plants after that.
+
+> *Notes:*
+
+### Quiz: Step 5 (reference)
+
+1. **What is a CRS, and why does mixing two of them cause errors?**
+   - It defines what coordinate numbers mean (degrees on an ellipsoid, meters in a projection). Treating
+     numbers from one CRS as another puts data in the wrong place, often silently.
+2. **What does `always_xy=True` protect against?**
+   - EPSG:4326 officially lists latitude first, but geometries store x = longitude first. Without the flag,
+     PyProj swaps the meaning and the results are wrong or infinite.
+3. **Why does `to_crs` refuse to guess a missing CRS?**
+   - A wrong guess gives believable but wrong coordinates with no error. Failing loudly makes the user state
+     the CRS once, correctly.
+4. **Why does a Shapely geometry need `src` but a GeoDataFrame doesn't?**
+   - GeoPandas objects carry a `.crs`; a Shapely geometry is just numbers with no CRS attached.
+5. **Explain this line:** `geoms = geoms.set_crs(src)`
+   - It labels data that has no CRS with the one the caller gave. `set_crs` doesn't change coordinates and
+     returns a copy, so the caller's object stays untouched; reassigning `geoms` only changes the local name.
+
+---
+
 ## Interview material
 
 ### STAR stories

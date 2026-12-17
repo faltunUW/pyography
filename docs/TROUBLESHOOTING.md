@@ -40,6 +40,8 @@ Most errors are found faster by asking these questions, in order:
 | [E-007](#e-007--an-application-control-policy-has-blocked-this-file) | `Application Control policy has blocked this file` · `os error 4551` | Windows security | 1 |
 | [E-008](#e-008--a-comment-turned-into-code-f821-f842) | `F821 Undefined name` · `F842 ... annotated but never used` | ruff | 2 |
 | [E-009](#e-009--numpy-turns-a-list-of-numbers-and-text-into-all-text) | `Regex pattern did not match` · `<U32` | NumPy / pytest | 3 |
+| [E-010](#e-010--ruff-ruf003-ambiguous--and-ruf043-regex-metacharacters-in-match) | `RUF003 ambiguous` · `RUF043 metacharacters` | ruff | 5 |
+| [E-011](#e-011--a-tests-expected-number-was-wrong-not-the-code) | `AssertionError` · wrong expected value | pytest | 5 |
 | [N-001](#n-001--lf-will-be-replaced-by-crlf) | `LF will be replaced by CRLF` | git | 1 |
 | [N-002](#n-002--resolved-19-packages--checked-17-packages) | `Resolved 19 packages` · `Checked 17 packages` | uv | 1 |
 | [N-003](#n-003--first-test-run-takes-20-seconds) | slow first `pytest` run · `passed in 20` | Python / Windows | 2 |
@@ -208,6 +210,33 @@ Most errors are found faster by asking these questions, in order:
 - **Prevent:** check what `np.asarray(x).dtype` really is before assuming how NumPy stores mixed input.
   `pytest.raises(match=...)` failures mean the error *type* was right but the *message* differed. Print
   the real message to compare.
+
+---
+
+### E-010 · ruff `RUF003` (ambiguous `×`) and `RUF043` (regex metacharacters in `match=`)
+- **Date / who:** 2026-12-17 · Claude · Step 5, writing tests
+- **Symptom:**
+  ```
+  RUF003 Comment contains ambiguous `×` (MULTIPLICATION SIGN). Did you mean `x`?
+  RUF043 Pattern passed to `match=` contains metacharacters but is neither escaped nor raw
+  ```
+- **Layer:** ruff (the tests ran fine).
+- **Cause:** `RUF003`: a look-alike Unicode character in a comment, which ruff flags because such characters
+  can hide bugs in code. `RUF043`: `match="... geoms.crs ..."` is a regular expression, where `.` means
+  "any character", so the pattern was looser than intended.
+- **Fix:** wrote `x` instead of `×`, and used a raw string with an escaped dot: `match=r"geoms\.crs"`.
+- **Prevent:** stick to plain ASCII in code and comments; in `match=`, escape `. ( ) [ ] ? * +` with `\`
+  inside an `r"..."` string, or wrap the text in `re.escape(...)`.
+
+### E-011 · A test's expected number was wrong, not the code
+- **Date / who:** 2026-12-17 · Claude · Step 5, writing tests
+- **Symptom:** `FAILED tests/test_to_crs.py::test_polygon_keeps_all_its_corners - assert 8362...`
+- **Layer:** the test (arithmetic in the expectation).
+- **Cause:** a 0.1° × 0.1° square near Seattle is about 7.5 km × 11.1 km = **83 million** m². The test
+  expected 7–9 million: a factor-of-10 slip when converting km² to m² (1 km² = 1,000,000 m²).
+- **Fix:** changed the expected range to 80–87 million m².
+- **Prevent:** when a test fails, check the expected value before touching the code. Work the unit
+  conversion out on paper, or compute it once in Python and look at the result.
 
 ---
 

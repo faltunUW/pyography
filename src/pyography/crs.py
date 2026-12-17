@@ -3,6 +3,10 @@
 import math
 
 import geopandas as gpd
+import numpy as np
+import shapely
+from numpy.typing import NDArray
+from pyproj import CRS, Transformer
 from shapely.geometry.base import BaseGeometry
 
 from pyography._types import CRSLike
@@ -33,11 +37,62 @@ def to_crs(geoms: Reprojectable, dst: CRSLike, src: CRSLike | None = None) -> Re
         not modified.
 
     Raises:
+        TypeError: If ``geoms`` is not a GeoDataFrame, GeoSeries or Shapely geometry.
         ValueError: If no source CRS is known (``geoms`` has none and ``src`` is not
             given), or if ``src`` is given but disagrees with ``geoms.crs``.
         pyproj.exceptions.CRSError: If ``src`` or ``dst`` is not a valid CRS.
     """
-    raise NotImplementedError("to_crs is built in step 5.")
+    dst_crs = CRS.from_user_input(dst)
+    src_crs = CRS.from_user_input(src) if src is not None else None
+
+    if isinstance(geoms, gpd.GeoDataFrame | gpd.GeoSeries):
+        return _reproject_geopandas(geoms, dst_crs, src_crs)
+    if isinstance(geoms, BaseGeometry):
+        return _reproject_geometry(geoms, dst_crs, src_crs)
+    raise TypeError(
+        f"geoms is a {type(geoms).__name__}; "
+        "expected a GeoDataFrame, GeoSeries or Shapely geometry."
+    )
+
+
+def _reproject_geopandas(
+    geoms: gpd.GeoDataFrame | gpd.GeoSeries, dst: CRS, src: CRS | None
+) -> gpd.GeoDataFrame | gpd.GeoSeries:
+    """Reproject a GeoPandas object, using its own CRS and checking it against ``src``."""
+    if geoms.crs is None:
+        if src is None:
+            raise ValueError(
+                "geoms has no CRS and src was not given, so its coordinates can't be "
+                "interpreted. Pass src=..., e.g. src='EPSG:4326' for lat/lon."
+            )
+        # set_crs returns a copy by default, so the caller's object is not modified.
+        geoms = geoms.set_crs(src)
+    elif src is not None and not src.equals(geoms.crs, ignore_axis_order=True):
+        raise ValueError(
+            f"src is {src.to_string()} but geoms.crs is {geoms.crs.to_string()}. "
+            "Leave src out to use geoms.crs, or fix whichever one is wrong."
+        )
+    # GeoPandas' own to_crs already treats x as longitude and returns a new object.
+    return geoms.to_crs(dst)
+
+
+def _reproject_geometry(geom: BaseGeometry, dst: CRS, src: CRS | None) -> BaseGeometry:
+    """Reproject a single Shapely geometry, which carries no CRS of its own."""
+    if src is None:
+        raise ValueError(
+            "A Shapely geometry has no CRS, so src is required, e.g. src='EPSG:4326' for lat/lon."
+        )
+    # always_xy=True: read x as longitude and y as latitude, even for EPSG:4326, whose
+    # official axis order is latitude first. Without it, coordinates silently swap.
+    transformer = Transformer.from_crs(src, dst, always_xy=True)
+    # shapely.transform hands all coordinates to the function as one (N, 2) array of x, y.
+    return shapely.transform(geom, lambda xy: _transform_xy(transformer, xy))
+
+
+def _transform_xy(transformer: Transformer, xy: NDArray[np.float64]) -> NDArray[np.float64]:
+    """Transform an (N, 2) array of x, y coordinates and return the same shape."""
+    x, y = transformer.transform(xy[:, 0], xy[:, 1])
+    return np.column_stack([x, y])
 
 
 def utm_crs_for(lat: float, lon: float) -> int:
