@@ -524,7 +524,15 @@ notebook (E-005 again; fixed by `ruff format` plus one rewrite).
 
 **B. Find the bug** Claude plants in the notebook.
 
-> *Notes:*
+> *Notes (2026-12-17):* **A:** the user cloned the repo on a Mac and installed uv and the `code` command.
+> `pytest` failed with `ModuleNotFoundError: No module named 'pyography'`: the project was in iCloud-synced
+> Documents, the `pyography.pth` link file carried the macOS `hidden` flag, and Python 3.13 skips hidden
+> `.pth` files (TROUBLESHOOTING E-015, a real finding). The user chose to skip the local run for now; the
+> notebook already runs cleanly in the cloud with `nbconvert --execute`, and CI covers the code.
+> **B (in chat):** planted `validate_coords(centroids.x, centroids.y)`, lat/lon swapped, in a scratch copy.
+> The notebook stopped immediately with `ValueError: lat at index 0 is -122.385, outside the valid range -90
+> to 90`. Lesson: x = longitude, y = latitude; and because every function validates first, the swap fails
+> **loudly at the first cell that uses it** instead of producing a map of the wrong place.
 
 ### Quiz: Step 9 (reference)
 
