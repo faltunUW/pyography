@@ -14,7 +14,7 @@ fails with a clear message. It doesn't invent any new geometry or projection mat
 ## Build progress
 
 ```
-█████████████░░░░░░░  67%   (8 of 12 steps done; next: step 9, Seattle example notebook)
+██████████████░░░░░░  72%   (step 9 of 12: notebook built and run; your run and bug hunt left)
 ```
 
 Each of the 12 steps counts equally (about 8.3%). A step counts as done when its code, tests and bug hunt are finished.
@@ -29,7 +29,7 @@ Each of the 12 steps counts equally (about 8.3%). A step counts as done when its
 | 6 | `trajectory_stats` | ✅ Done |
 | 7 | `initial_bearing` | ✅ Done |
 | 8 | CI on GitHub Actions | ✅ Done |
-| 9 | Seattle example notebook | ⬜ |
+| 9 | Seattle example notebook | 🔄 60%: built and run; your run and bug hunt left |
 | 10 | Docs website | ⬜ |
 | 11 | Release v0.1.0 to PyPI | ⬜ |
 | 12 | Wrap-up and interview notes | ⬜ |
@@ -44,6 +44,23 @@ Each of the 12 steps counts equally (about 8.3%). A step counts as done when its
 | `utm_crs_for(lat, lon)` | The correct UTM zone (EPSG code) for a location |
 | `trajectory_stats(df)` | Distance, duration, mean and max speed of a GPS track |
 | `initial_bearing(lat1, lon1, lat2, lon2)` | Compass direction from A to B, 0–360° |
+
+## Example: Seattle neighborhoods
+
+[`examples/seattle_demo.ipynb`](examples/seattle_demo.ipynb) runs all six functions on the City of Seattle's
+94 neighborhoods: it picks UTM zone 10N, measures areas that match the city's official values to within
+0.07%, finds distances and directions from Capitol Hill, and summarizes a messy GPS walk to Pike Place Market.
+
+![Seattle neighborhoods in UTM zone 10N, with a walk from Broadway to Pike-Market](docs/images/seattle_map.png)
+
+To run it yourself:
+
+```bash
+uv sync --group notebook
+uv run python scripts/download_sample.py   # ~2 MB, public domain; not stored in the repo
+```
+
+Then open the notebook in VS Code or Jupyter and choose **Run All**.
 
 ## Development
 

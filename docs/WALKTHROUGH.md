@@ -699,3 +699,61 @@ default branch (`main`): green "passing" or red "failing". Recruiters read it as
 
 Docs: <https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions> ·
 <https://docs.astral.sh/uv/guides/integration/github/>
+
+---
+
+## Step 9 · Seattle example notebook
+
+**Goal:** show all six functions working on real data, in a notebook that GitHub renders with its outputs,
+so a reader sees the results without installing anything.
+
+### The files
+
+| File | Role |
+|---|---|
+| `scripts/download_sample.py` | downloads the city's GeoJSON (~2 MB) into `data/`, checks it before saving |
+| `examples/seattle_demo.ipynb` | the notebook, committed **with outputs** so GitHub shows tables and the map |
+| `docs/images/seattle_map.png` | the map, copied out for the README |
+| `pyproject.toml` → `notebook` group | Jupyter kernel, matplotlib, nbconvert: only for running the notebook |
+
+### Concept 1: data stays out of git
+
+The data is public and downloadable, so the repo stores the **script**, not the file (plan §4). `data/` is
+in `.gitignore`. Anyone can reproduce it with one command, and the repo stays small. Compare `tests/data/`
+(E-013): tiny files the tests *need* are committed.
+
+### Concept 2: an independent check on real data
+
+The city's `Shape__Area` column was measured in **Washington State Plane North, in US survey feet²**: a
+different projection and different units. Converting it (`× 0.3048²`) and comparing it with our UTM areas
+gives a check that doesn't depend on our code: the largest difference over 94 neighborhoods is **0.07%**.
+Meanwhile, the area computed in raw degrees (0.0259 "degrees²") is meaningless, which is the whole CRS lesson
+in one line.
+
+### Concept 3: centroids in a projected CRS
+
+A centroid computed in degrees is slightly off, because degrees of longitude and latitude have different
+lengths. So: project to UTM → `.centroid` → back to EPSG:4326 with `to_crs` → `validate_coords`.
+
+### Concept 4: vectorized one-to-many measurements
+
+```python
+geodesic_distance(broadway.lat, broadway.lon, hoods["lat"], hoods["lon"])
+```
+
+One start point and 94 end points: broadcasting (step 3) pairs them in **one call**.
+
+### Concept 5: simulating messy data on purpose
+
+The walk is built clean, then shuffled and given a duplicate row. Running `trajectory_stats` on the messy
+version and `assert`-ing it equals the clean result proves the cleaning rules on realistic input.
+`np.random.default_rng(seed=17)` keeps the shuffle identical on every run.
+
+### Concept 6: running a notebook from the command line
+
+```bash
+uv run jupyter nbconvert --to notebook --execute --inplace examples/seattle_demo.ipynb
+```
+
+Runs every cell top to bottom in a fresh kernel and saves the outputs. It's the proof that the notebook works
+from a clean start, not only in the order someone happened to click cells. Ruff also lints notebooks.

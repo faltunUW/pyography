@@ -44,6 +44,7 @@ Most errors are found faster by asking these questions, in order:
 | [E-011](#e-011--a-tests-expected-number-was-wrong-not-the-code) | `AssertionError` · wrong expected value | pytest | 5 |
 | [E-012](#e-012--bearings-disagree-with-reference-data-for-nearly-antipodal-points) | `test_matches_geographiclib_reference_azimuths` · antipodal | geometry / pytest | 7 |
 | [E-013](#e-013--tests-pass-locally-but-fail-in-ci-filenotfounderror-for-testsdata) | `FileNotFoundError` · `tests/data` · works locally, fails in CI | git / CI | 8 |
+| [E-014](#e-014--connect-tunnel-failed-response-403-when-downloading-the-seattle-data) | `CONNECT tunnel failed, response 403` · `services.arcgis.com` | network (cloud session) | 9 |
 | [N-001](#n-001--lf-will-be-replaced-by-crlf) | `LF will be replaced by CRLF` | git | 1 |
 | [N-002](#n-002--resolved-19-packages--checked-17-packages) | `Resolved 19 packages` · `Checked 17 packages` | uv | 1 |
 | [N-003](#n-003--first-test-run-takes-20-seconds) | slow first `pytest` run · `passed in 20` | Python / Windows | 2 |
@@ -274,6 +275,19 @@ Most errors are found faster by asking these questions, in order:
 - **Fix:** added the exception `!tests/data/` to `.gitignore` and committed the file.
 - **Prevent:** after adding a new file, check `git status` shows it (or `git check-ignore -v <file>` to see
   which rule hides it). CI runs on a fresh copy of the repo, so it catches this every time.
+
+---
+
+### E-014 · `CONNECT tunnel failed, response 403` when downloading the Seattle data
+- **Date / who:** 2026-12-17 · Claude · Step 9, in the cloud session
+- **Symptom:** `curl: (56) CONNECT tunnel failed, response 403` for `services.arcgis.com`, with a proxy note
+  that the session's network settings don't allow this host.
+- **Layer:** network (the Claude Code cloud environment's allowlist), not the script.
+- **Cause:** cloud sessions only reach approved hosts (package registries, GitHub, and so on). The city's
+  ArcGIS server wasn't on the list.
+- **Fix:** created a personal cloud environment named **pyography** that also allows `services.arcgis.com`
+  (approved by the user). On your own computer there is no such restriction: the script just works.
+- **Prevent:** when a project needs a new data host in the cloud, add it to the project's environment once.
 
 ---
 

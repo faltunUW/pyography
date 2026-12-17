@@ -499,6 +499,52 @@ jobs. Then click **Run workflow** (choose branch `main-qzsxwy`) to start one by 
 
 ---
 
+## 2026-12-17 · Step 9: Seattle example notebook
+
+**What was built:** `scripts/download_sample.py` fetches the city's 94 neighborhoods (1.7 MB, kept out of git);
+`examples/seattle_demo.ipynb` uses all six functions: UTM 10N pick, areas via `to_crs` (216.4 km² vs the
+city's official 216.6 km², at most 0.07% apart per neighborhood), centroids through `validate_coords`,
+distances and bearings from Broadway (Broadway → Pike-Market: 2,335 m, heading SW), a shuffled and
+duplicated walk along Pine St through `trajectory_stats` (1.7 km, 20 min, 5.0 km/h, identical to the clean
+track), and a map in UTM meters. Run headless with nbconvert; committed with outputs; the map is also in the
+README. A `notebook` dependency group holds Jupyter, matplotlib and nbconvert.
+
+**Found while building:** the data host was blocked in the cloud session (TROUBLESHOOTING E-014; fixed with a
+"pyography" environment the user approved). In the first run, Claude's own note wrongly said the total
+included water (it matches Seattle's ~217 km² land area), the timestamps showed nanoseconds, and the walk
+line covered the Pike-Market label; all fixed. Ruff flagged 7 long lines and unsorted imports in the
+notebook (E-005 again; fixed by `ruff format` plus one rewrite).
+
+**Study:** [`WALKTHROUGH.md` → Step 9](WALKTHROUGH.md#step-9--seattle-example-notebook)
+
+### Hands-on: Step 9
+
+**A. Run it yourself** on your computer: `uv sync --group notebook`, then
+`uv run python scripts/download_sample.py`, then open `examples/seattle_demo.ipynb` in VS Code and **Run All**.
+
+**B. Find the bug** Claude plants in the notebook.
+
+> *Notes:*
+
+### Quiz: Step 9 (reference)
+
+1. **Why commit the download script but not the data?**
+   - The data is public and reproducible with one command; committing it bloats the repo and can go stale.
+     Only tiny files the tests need are committed (`tests/data/`).
+2. **How does the notebook prove the areas are right without trusting pyography?**
+   - It compares them with the city's own areas, measured in a different projection (State Plane, ft²).
+     Agreement within 0.07% is independent evidence.
+3. **Why compute centroids in UTM and not in EPSG:4326?**
+   - Degrees of longitude and latitude have different lengths, so a centroid in degrees is distorted. In
+     meters it's correct; then it's converted back to lat/lon.
+4. **Why run the notebook with `nbconvert --execute` instead of clicking through it?**
+   - It runs every cell in order in a fresh kernel, proving the notebook works from a clean start.
+5. **Explain this line:** `hoods["city_area_km2"] = hoods["Shape__Area"] * SQ_FT_TO_M2 / 1e6`
+   - Converts the city's areas from square feet to square meters (× 0.3048²) and then to km² (÷ 1,000,000),
+     for the whole column at once.
+
+---
+
 ## Interview material
 
 ### STAR stories
