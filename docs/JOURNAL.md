@@ -448,6 +448,49 @@ following our bearing reaches the reference end point within 1 mm (it's within 6
 
 ---
 
+## 2026-12-17 · Step 8: CI on GitHub Actions
+
+**What was built:** `.github/workflows/ci.yml` runs on every push, pull request, or manual click. A `lint` job
+runs `ruff check` and `ruff format --check`; a `test` job runs pytest on Python 3.11, 3.12, 3.13 and 3.14 in
+parallel (a matrix), installing exact versions with `uv sync --locked`. Read-only permissions, concurrency
+cancelling and caching are set. Checked first with `actionlint` and by running the tests locally on 3.11
+and 3.14. A CI badge was added to the README.
+
+**Found while building:** the first CI run **failed**: all 4 test jobs hit `FileNotFoundError` for
+`tests/data/geodtest_subset.csv`. `.gitignore`'s `data/` rule had hidden it since step 4, so it existed only
+locally (TROUBLESHOOTING E-013). Fixed with a `!tests/data/` exception, checked on a fresh clone, and the
+second run was all green (5 jobs, ~10 s each). Also N-004 (a harmless uv version warning).
+
+**Study:** [`WALKTHROUGH.md` → Step 8](WALKTHROUGH.md#step-8--ci-on-github-actions)
+
+### Hands-on: Step 8
+
+**A. See CI work:** open the repo's **Actions** tab on GitHub, open the latest "CI" run, and find the 5 green
+jobs. Then click **Run workflow** (choose branch `main-qzsxwy`) to start one by hand.
+
+**B. Find the bug** Claude plants: a commit that turns CI red. Read the failing job's log to find it.
+
+> *Notes:*
+
+### Quiz: Step 8 (reference)
+
+1. **What is CI, and why run it on every push?**
+   - Continuous integration: automatic lint and tests on a clean machine for every change, so breakage is
+     caught within minutes and never reaches users or the main branch unnoticed.
+2. **What does the matrix give us?**
+   - One job definition run on each supported Python version in parallel, proving the `requires-python`
+     claim (3.11+) instead of assuming it.
+3. **Why did CI fail when local tests passed?**
+   - CI starts from a fresh clone. The reference CSV was ignored by `.gitignore`, so it existed only locally.
+4. **Why `uv sync --locked` instead of `uv sync`?**
+   - It installs exactly what `uv.lock` records and fails if the lock is stale, so CI tests the same versions
+     as local development.
+5. **Explain this line:** `permissions: contents: read`
+   - The workflow's token can only read the repo. CI doesn't need to write, so least privilege limits damage
+     if a step or a third-party action misbehaves.
+
+---
+
 ## Interview material
 
 ### STAR stories

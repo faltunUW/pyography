@@ -627,3 +627,75 @@ rng = np.random.default_rng(seed=7)
 
 Random inputs explore cases nobody thought to write by hand. A fixed **seed** makes the "random" numbers
 the same on every run, so a failure can be reproduced.
+
+---
+
+## Step 8 · CI on GitHub Actions
+
+**Goal:** every push is checked automatically on GitHub's machines (lint + all tests on Python 3.11–3.14),
+so a mistake shows up as a red ❌ within a minute instead of on a user's computer.
+
+### The file: `.github/workflows/ci.yml`
+
+GitHub runs any YAML file in `.github/workflows/`. YAML is an indentation-based settings format:
+`key: value`, and `- item` for lists.
+
+```text
+CI (on: push, pull_request, manual button)
+ ├─ job "lint"                           1 machine
+ │    checkout → setup uv → uv sync --locked → ruff check → ruff format --check
+ └─ job "test"   × 4 (matrix)            4 machines, in parallel
+      Python 3.11 │ 3.12 │ 3.13 │ 3.14
+      checkout → setup uv + Python → uv sync --locked → pytest
+```
+
+### Concept 1: the key words
+
+| Key | Meaning |
+|---|---|
+| `on:` | which events start the workflow: `push`, `pull_request`, `workflow_dispatch` (a manual "Run workflow" button) |
+| `jobs:` | independent tasks; each gets its **own fresh virtual machine** (`runs-on: ubuntu-latest`) |
+| `steps:` | commands run in order on that machine; one failure stops the job |
+| `uses:` | run a ready-made **action** from another repo: `actions/checkout` copies our code in, `astral-sh/setup-uv` installs uv |
+| `run:` | run a shell command, exactly as you type it locally |
+| `@v7` | the action's major version: pinned, so an upstream breaking change can't surprise us |
+
+### Concept 2: the matrix
+
+```yaml
+strategy:
+  fail-fast: false
+  matrix:
+    python-version: ["3.11", "3.12", "3.13", "3.14"]
+```
+
+One job definition becomes **4 jobs**, one per version, run in parallel. `${{ matrix.python-version }}`
+inserts each value. `fail-fast: false` lets all four finish even if one fails, so you see whether a
+problem is version-specific.
+
+### Concept 3: `uv sync --locked`
+
+Installs the **exact** versions in `uv.lock`, and fails if the lock file is out of date with
+`pyproject.toml`. CI then tests precisely what you tested locally, not "whatever is newest today".
+
+### Concept 4: security and speed settings
+
+- `permissions: contents: read` gives the workflow read-only access. CI never needs to change the repo,
+  so it shouldn't be able to (principle of least privilege).
+- `concurrency: ... cancel-in-progress: true` cancels a run when a newer commit arrives on the same branch.
+- `enable-cache: true` reuses downloaded packages between runs.
+
+### Concept 5: why CI caught what local testing couldn't (E-013)
+
+Your machine has files that were never committed. CI starts from an **empty machine** and a **fresh copy of
+the repo**, exactly what a collaborator or user gets. On its first run it found that `.gitignore` had been
+hiding `tests/data/`, so the reference data only existed locally. Locally all 123 tests passed; in CI they
+couldn't find the file.
+
+### Concept 6: the status badge
+
+`![CI](.../actions/workflows/ci.yml/badge.svg)` at the top of the README shows the latest result on the
+default branch (`main`): green "passing" or red "failing". Recruiters read it as "this project is tested".
+
+Docs: <https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions> ·
+<https://docs.astral.sh/uv/guides/integration/github/>
