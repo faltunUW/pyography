@@ -45,6 +45,7 @@ Most errors are found faster by asking these questions, in order:
 | [E-012](#e-012--bearings-disagree-with-reference-data-for-nearly-antipodal-points) | `test_matches_geographiclib_reference_azimuths` · antipodal | geometry / pytest | 7 |
 | [E-013](#e-013--tests-pass-locally-but-fail-in-ci-filenotfounderror-for-testsdata) | `FileNotFoundError` · `tests/data` · works locally, fails in CI | git / CI | 8 |
 | [E-014](#e-014--connect-tunnel-failed-response-403-when-downloading-the-seattle-data) | `CONNECT tunnel failed, response 403` · `services.arcgis.com` | network (cloud session) | 9 |
+| [E-015](#e-015--modulenotfounderror-no-module-named-pyography-on-a-mac-after-uv-sync-succeeded) | `ModuleNotFoundError: No module named 'pyography'` · Mac · `hidden` `.pth` | macOS / Python 3.13 | 9 |
 | [N-001](#n-001--lf-will-be-replaced-by-crlf) | `LF will be replaced by CRLF` | git | 1 |
 | [N-002](#n-002--resolved-19-packages--checked-17-packages) | `Resolved 19 packages` · `Checked 17 packages` | uv | 1 |
 | [N-003](#n-003--first-test-run-takes-20-seconds) | slow first `pytest` run · `passed in 20` | Python / Windows | 2 |
@@ -288,6 +289,31 @@ Most errors are found faster by asking these questions, in order:
 - **Fix:** created a personal cloud environment named **pyography** that also allows `services.arcgis.com`
   (approved by the user). On your own computer there is no such restriction: the script just works.
 - **Prevent:** when a project needs a new data host in the cloud, add it to the project's environment once.
+
+---
+
+### E-015 · `ModuleNotFoundError: No module named 'pyography'` on a Mac, after `uv sync` succeeded
+- **Date / who:** 2026-12-17 · user · Step 9, setting up a second laptop (macOS, Python 3.13)
+- **Symptom:** `uv sync` reports success, but every test file fails at `import pyography`:
+  ```
+  E   ModuleNotFoundError: No module named 'pyography'
+  ```
+- **Layer:** macOS file flags + Python 3.13's `site` module (not our code, not uv).
+- **Cause:** uv installs pyography in *editable* mode through a small link file,
+  `.venv/lib/python3.13/site-packages/pyography.pth`, which tells Python "also look in `src/`". The project
+  was in `~/Documents`, which macOS syncs to iCloud, and that file had the macOS **`hidden`** flag set.
+  Since Python 3.13, Python **skips hidden `.pth` files** on purpose (a security measure), so it never
+  learned where pyography lives. Diagnosed with:
+  ```
+  ls -lO .venv/lib/python3.13/site-packages/ | grep pth
+  -rw-r--r--@ 1 ... staff  hidden  46 Dec 17 12:27 pyography.pth
+  ```
+- **Fix:** move the project out of the iCloud-synced folder and rebuild `.venv`:
+  `mv ~/Documents/pyography ~/Projects/` → `cd ~/Projects/pyography` → `rm -rf .venv` →
+  `uv sync --group notebook`. One-off alternative: `chflags nohidden .venv/lib/python3.13/site-packages/*.pth`
+  (it can come back after the next sync).
+- **Prevent:** keep code projects outside iCloud-synced folders (Desktop, Documents) on a Mac, e.g. in
+  `~/Projects`. Git and GitHub already back the code up.
 
 ---
 
