@@ -67,7 +67,20 @@ def initial_bearing(
         TypeError: If a coordinate is ``None`` or not a number.
         ValueError: If a coordinate is NaN or out of range (see ``validate_coords``).
     """
-    raise NotImplementedError("initial_bearing is written by the user in step 7.")
+    lat1_a, lon1_a, lat2_a, lon2_a = _validate_two_points(lat1, lon1, lat2, lon2)
+
+    # Same call as geodesic_distance (lon first!), but now the forward azimuth is the answer.
+    forward_az, _, distance_m = _WGS84.inv(lon1_a, lat1_a, lon2_a, lat2_a)
+    forward_az = np.asarray(forward_az, dtype=np.float64)
+
+    # PyProj gives -180..180 (west is negative). % 360 maps it to the compass range 0..360:
+    # -90 (west) becomes 270, and 90 (east) stays 90.
+    bearing = forward_az % 360
+    # A tiny negative like -1e-15 becomes 360.0 after % 360 (rounding), but 360 is north = 0.
+    bearing = np.where(bearing >= 360, 0.0, bearing)
+    # Identical points have no direction (D-07), so their bearing is nan, not 0 (which means north).
+    bearing = np.where(np.asarray(distance_m) == 0, np.nan, bearing)
+    return _float_or_array(bearing)
 
 
 # ---------------------------------------------------------------- shared helpers

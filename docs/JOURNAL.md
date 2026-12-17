@@ -396,6 +396,55 @@ for a non-DataFrame was added to the docstring.
 
 ---
 
+## 2026-12-17 · Step 7: `initial_bearing`
+
+**What was built:** at the user's request, Claude wrote `initial_bearing` in the chat instead of the user
+(D-28, changing Q21). It reuses `geodesic_distance`'s validation helper and `Geod.inv` call, keeps the
+forward azimuth, maps it to 0–360 with `% 360` (guarding the 360.0 rounding case), and returns `nan` for
+identical points. Claude wrote 14 tests in `tests/test_bearing.py`, including GeographicLib's reference
+azimuths and 2,000 seeded random pairs. 120 tests pass. With this, all six functions are built.
+
+**Found while building:** 16 nearly antipodal reference rows disagreed by up to 0.00004° (TROUBLESHOOTING
+E-012), because the bearing is ill-conditioned there. The test now checks the physical meaning instead:
+following our bearing reaches the reference end point within 1 mm (it's within 6 nm). Also E-005 again
+(line too long, fixed by `ruff format`).
+
+**Study:** [`WALKTHROUGH.md` → Step 7](WALKTHROUGH.md#step-7--initial_bearing)
+
+### Hands-on: Step 7
+
+**A. Add 3 tests** to `tests/test_bearing.py`, one per sentence:
+
+1. From Seattle (47.6, -122.3) to a point due north (48.6, -122.3), the bearing is 0.
+2. The bearing from (0, 0) to (-1, -1) is between 180 and 270 (southwest).
+3. Two start points and two end points give an array of 2 bearings.
+
+**B. Run** `uv run python -m pytest` (expect `123 passed`) and `uv run ruff check .`, then commit and push.
+
+**C. Find the bug** Claude plants after that.
+
+> *Notes:*
+
+### Quiz: Step 7 (reference)
+
+1. **Why does `initial_bearing` return `nan` for identical points instead of 0?**
+   - 0 means "north", a real direction. Identical points have no direction, and `nan` says so (D-07).
+2. **Why "initial" bearing?**
+   - On an ellipsoid the shortest path curves relative to compass directions, so the heading changes along
+     the way. The function gives the direction at the start only.
+3. **What does `% 360` do to PyProj's -180..180 azimuth, and what's the rounding trap?**
+   - It maps negatives to the compass range (-90 → 270). A tiny negative like -1e-15 rounds to 360.0, which
+     must become 0.
+4. **Why did the reference test fail for nearly antipodal points, and how was it fixed?**
+   - Near the antipode many directions reach the same place, so the bearing is extremely sensitive to input
+     rounding. The fix tests the meaning: travelling our bearing for the reference distance arrives at the
+     reference point within 1 mm.
+5. **Explain this line:** `bearing = np.where(np.asarray(distance_m) == 0, np.nan, bearing)`
+   - Element by element: where the distance is 0 (identical points) put `nan`, elsewhere keep the bearing.
+     Vectorized, so it works for one value or millions.
+
+---
+
 ## Interview material
 
 ### STAR stories

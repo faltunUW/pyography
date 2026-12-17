@@ -177,3 +177,11 @@ Questions Q17–Q32 refer to the planning rounds in [`PLAN.md`](PLAN.md).
 - **Why:** Comparing against values computed independently by the field's reference implementation is
   stronger proof than hand-picked examples, and it's what PLAN §2 promised. 100 rows keeps the repo small
   and the test fast.
+
+### D-28 · Claude wrote `initial_bearing` at the user's request (step 7, 2026-12-17)
+- **Decision:** Claude wrote `initial_bearing` and its tests in the chat, with every step shown, instead of
+  the user writing it with guidance.
+- **Why:** The user asked to move faster and chose "write it in chat". The user is in charge (CLAUDE.md).
+- **Changed from:** Q21 / D-01, which set this function aside as the user's own code.
+- **Honesty note:** for interviews, all six functions should be described as built with AI pair-programming,
+  with design decisions and reviews by the user, as the README already says.

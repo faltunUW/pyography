@@ -7,12 +7,12 @@ pyography wraps proven libraries (PyProj, Shapely, GeoPandas) behind one consist
 are always passed as `lat, lon`, results are always in SI units (meters, seconds, m/s), and bad input
 fails with a clear message. It doesn't invent any new geometry or projection math.
 
-> **Status:** early development (v0.1.0 in progress). The functions below are planned, not yet available.
+> **Status:** early development (v0.1.0 in progress). All six functions below are built and tested; not yet released on PyPI.
 
 ## Build progress
 
 ```
-██████████░░░░░░░░░░  50%   (6 of 12 steps done; next: step 7, initial_bearing, written by you)
+███████████░░░░░░░░░  55%   (step 7 of 12: initial_bearing, your tests and bug hunt left)
 ```
 
 Each of the 12 steps counts equally (about 8.3%). A step counts as done when its code, tests and bug hunt are finished.
@@ -25,7 +25,7 @@ Each of the 12 steps counts equally (about 8.3%). A step counts as done when its
 | 4 | `geodesic_distance` + `utm_crs_for` | ✅ Done |
 | 5 | `to_crs` | ✅ Done |
 | 6 | `trajectory_stats` | ✅ Done |
-| 7 | `initial_bearing` (written by me) | ⬜ |
+| 7 | `initial_bearing` | 🔄 60%: built and tested; your 3 tests and bug hunt left |
 | 8 | CI on GitHub Actions | ⬜ |
 | 9 | Seattle example notebook | ⬜ |
 | 10 | Docs website | ⬜ |

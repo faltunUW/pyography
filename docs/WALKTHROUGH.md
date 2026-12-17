@@ -562,3 +562,68 @@ for it (`nan == nan` is `False`).
 
 A stable sort keeps rows with equal times in their original order. That makes the result repeatable, which
 matters when Rule 3 reports *which* rows clash.
+
+---
+
+## Step 7 · `initial_bearing`
+
+**Goal:** the compass direction to set off in, from point 1 toward point 2: 0 = north, 90 = east,
+180 = south, 270 = west. Identical points have no direction, so they give `nan` (D-07).
+
+### The flow
+
+```text
+initial_bearing(lat1, lon1, lat2, lon2)
+ ├─ _validate_two_points(...)              same helper as geodesic_distance
+ ├─ _WGS84.inv(lon1, lat1, lon2, lat2)     lon first! → forward azimuth, back azimuth, distance
+ ├─ forward_az % 360                       -180..180 → 0..360
+ ├─ 360.0 → 0.0                            rounding guard
+ ├─ distance == 0 → nan                    identical points
+ └─ _float_or_array(...)
+```
+
+### Concept 1: reusing what's built
+
+`geodesic_distance` already validated, broadcast and called `Geod.inv`. `initial_bearing` reuses the same
+helper and the **same call**, keeping a different return value: the forward azimuth instead of the
+distance. Small shared helpers mean one fix covers both functions.
+
+### Concept 2: from PyProj's range to a compass
+
+PyProj returns azimuths from -180 to 180 (west is negative). A compass reads 0 to 360. Python's `%` always
+returns a result with the sign of the divisor, so `-90 % 360 == 270` and `90 % 360 == 90`.
+
+One trap: `-1e-15 % 360` is mathematically 359.999999999999999, which a float rounds to exactly `360.0`.
+360° is north, which is 0°, so `np.where(bearing >= 360, 0.0, bearing)` fixes it. The test
+`test_result_is_always_from_0_up_to_360` checks 2,000 random pairs.
+
+### Concept 3: `np.where`, a vectorized if/else
+
+```python
+bearing = np.where(np.asarray(distance_m) == 0, np.nan, bearing)
+```
+
+`np.where(condition, if_true, if_false)` picks element by element: `nan` wherever the distance is 0, the
+bearing everywhere else. It works for one value or a million, with no loop.
+
+### Concept 4: bearings on an ellipsoid change along the way
+
+Heading "due east" from Seattle along 47.6°N, the shortest path starts at **89.9°**, slightly north of east,
+because the shortest route between two points on the same latitude bows toward the pole. That's why it's
+called the *initial* bearing: the direction changes as you travel. On a flat map it would be exactly 90°.
+
+### Concept 5: ill-conditioned problems (E-012)
+
+For points on nearly opposite sides of the Earth, many directions lead to almost the same place, so a tiny
+input change swings the bearing. The reference test therefore checks exact angles only below 19,900 km,
+and a second test checks the **physical meaning** on every row: travel in our direction for the reference
+distance (`Geod.fwd`, the "direct problem") and you must arrive within 1 mm of point 2.
+
+### Concept 6: seeded random tests
+
+```python
+rng = np.random.default_rng(seed=7)
+```
+
+Random inputs explore cases nobody thought to write by hand. A fixed **seed** makes the "random" numbers
+the same on every run, so a failure can be reproduced.

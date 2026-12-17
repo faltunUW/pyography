@@ -42,6 +42,7 @@ Most errors are found faster by asking these questions, in order:
 | [E-009](#e-009--numpy-turns-a-list-of-numbers-and-text-into-all-text) | `Regex pattern did not match` · `<U32` | NumPy / pytest | 3 |
 | [E-010](#e-010--ruff-ruf003-ambiguous--and-ruf043-regex-metacharacters-in-match) | `RUF003 ambiguous` · `RUF043 metacharacters` | ruff | 5 |
 | [E-011](#e-011--a-tests-expected-number-was-wrong-not-the-code) | `AssertionError` · wrong expected value | pytest | 5 |
+| [E-012](#e-012--bearings-disagree-with-reference-data-for-nearly-antipodal-points) | `test_matches_geographiclib_reference_azimuths` · antipodal | geometry / pytest | 7 |
 | [N-001](#n-001--lf-will-be-replaced-by-crlf) | `LF will be replaced by CRLF` | git | 1 |
 | [N-002](#n-002--resolved-19-packages--checked-17-packages) | `Resolved 19 packages` · `Checked 17 packages` | uv | 1 |
 | [N-003](#n-003--first-test-run-takes-20-seconds) | slow first `pytest` run · `passed in 20` | Python / Windows | 2 |
@@ -237,6 +238,23 @@ Most errors are found faster by asking these questions, in order:
 - **Fix:** changed the expected range to 80–87 million m².
 - **Prevent:** when a test fails, check the expected value before touching the code. Work the unit
   conversion out on paper, or compute it once in Python and look at the result.
+
+---
+
+### E-012 · Bearings disagree with reference data for nearly antipodal points
+- **Date / who:** 2026-12-17 · Claude · Step 7, writing tests
+- **Symptom:** `FAILED tests/test_bearing.py::test_matches_geographiclib_reference_azimuths`. 16 of 100 rows
+  differed from GeographicLib's `azi1` by up to 0.00004°, while the median difference was 3e-14°.
+- **Layer:** geometry (the test's expectation, not the code).
+- **Cause:** all 16 rows are **nearly antipodal**: 19,970+ km apart, close to the opposite side of the
+  Earth (half the circumference is ~20,004 km). Near the antipode, many directions lead to almost the same
+  end point, so the bearing is *ill-conditioned*: the tiny rounding in the file's inputs (lat1 has 12
+  decimals) shifts the bearing slightly without changing where you arrive. Following our bearing for the
+  reference distance still lands within 6 nanometers of the reference end point.
+- **Fix:** the exact-angle test now skips pairs over 19,900 km, and a new test checks the physical meaning
+  on every row: set off in our direction, travel `s12`, and arrive within 1 mm of point 2 (`Geod.fwd`).
+- **Prevent:** when a numeric test fails on a few rows only, look at what those rows share before changing
+  code. Test what a number *means* (where it takes you), not only its digits.
 
 ---
 
