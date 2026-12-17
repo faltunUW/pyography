@@ -12,7 +12,7 @@ fails with a clear message. It doesn't invent any new geometry or projection mat
 ## Build progress
 
 ```
-████░░░░░░░░░░░░░░░░  22%   (step 3 of 12: validate_coords, your tests and bug hunt left)
+█████░░░░░░░░░░░░░░░  25%   (3 of 12 steps done; next: step 4, geodesic_distance + utm_crs_for)
 ```
 
 Each of the 12 steps counts equally (about 8.3%). A step counts as done when its code, tests and bug hunt are finished.
@@ -21,7 +21,7 @@ Each of the 12 steps counts equally (about 8.3%). A step counts as done when its
 |---|---|---|
 | 1 | Scaffold | ✅ Done |
 | 2 | Contracts (signatures and docstrings) | ✅ Done |
-| 3 | `validate_coords` | 🔄 60%: built and tested; your 3 tests and bug hunt left |
+| 3 | `validate_coords` | ✅ Done |
 | 4 | `geodesic_distance` + `utm_crs_for` | ⬜ |
 | 5 | `to_crs` | ⬜ |
 | 6 | `trajectory_stats` | ⬜ |

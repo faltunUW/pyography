@@ -217,7 +217,11 @@ as TROUBLESHOOTING E-009.
 
 **C. Find the bug** Claude plants after that.
 
-> *Notes:*
+> *Notes (2026-12-17):* At the user's request, Claude did A–C in the chat with the output shown. 27 tests
+> pass. Planted bug: `arr > high` became `arr >= high` in `_check_range`, so 90 and 180 were rejected.
+> `test_boundary_and_integer_values_are_accepted[90.0-180.0]` caught it with a self-contradicting message
+> ("lat is 90, outside the valid range -90 to 90"). None of the 3 new tests caught it: they test values
+> *past* the edge, and the bug sat *on* the edge, so both kinds of test are needed. Fixed by reverting to `>`.
 
 ### Quiz: Step 3 (reference)
 
