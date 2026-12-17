@@ -88,3 +88,15 @@ def test_bad_coordinates_are_rejected() -> None:
         geodesic_distance(95, 0, 0, 0)
     with pytest.raises(TypeError, match="lon is None"):
         geodesic_distance(0, 0, 0, None)
+
+
+# ---------------------------------------------------------------- user's step 4 tests
+
+
+def test_equator_to_north_pole_is_about_10_001_966_m() -> None:
+    assert geodesic_distance(0, 0, 90, 0) == pytest.approx(10_001_966, abs=1)
+
+
+def test_two_start_points_and_two_end_points_give_two_distances() -> None:
+    distances = geodesic_distance([47.6, 40.7], [-122.3, -74.0], [45.5, 34.1], [-122.7, -118.2])
+    assert distances.shape == (2,)

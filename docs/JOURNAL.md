@@ -271,7 +271,12 @@ rows of GeographicLib's official reference data (all within 1 mm). 60 tests pass
 
 **C. Find the bug** Claude plants after that.
 
-> *Notes:*
+> *Notes (2026-12-17):* At the user's request, Claude did A–C in the chat with the output shown. 63 tests
+> pass. Planted bug: `_WGS84.inv(lat1, lon1, lat2, lon2)`, lat first instead of PyProj's lon first. 9 tests
+> failed. Seattle → Portland became `nan` (a longitude of -122 read as a latitude is impossible), but
+> 1° along the equator gave 110,574 m instead of 111,319 m, a **silent wrong answer** (it measured 1° of
+> latitude instead). Lesson: swapped coordinates don't always crash, which is why the reference-data test
+> and the known-value tests exist. Fixed by restoring the lon-first order.
 
 ### Quiz: Step 4 (reference)
 

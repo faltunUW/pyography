@@ -69,3 +69,7 @@ def test_arrays_are_rejected_with_type_error() -> None:
 def test_bad_coordinates_are_rejected() -> None:
     with pytest.raises(ValueError, match="lon is 200"):
         utm_crs_for(0.0, 200.0)
+
+
+def test_oslo_is_in_zone_32_north() -> None:
+    assert utm_crs_for(59.9, 10.75) == 32632
