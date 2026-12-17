@@ -1,5 +1,7 @@
 # pyography
 
+[![CI](https://github.com/faltunUW/pyography/actions/workflows/ci.yml/badge.svg)](https://github.com/faltunUW/pyography/actions/workflows/ci.yml)
+
 Small, well-tested Python helpers for coordinates, coordinate reference systems (CRS), geodesic distance
 and GPS trajectories.
 

@@ -1,0 +1,50 @@
+# CI: on every push and pull request, check style (ruff) and run the tests (pytest)
+# on every Python version pyography supports. A red X on GitHub means something broke.
+# Docs: https://docs.github.com/en/actions  ·  uv in CI: https://docs.astral.sh/uv/guides/integration/github/
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch: # adds a "Run workflow" button in the Actions tab
+
+# Read-only access to the repo: CI only needs to read code, never to change it.
+permissions:
+  contents: read
+
+# If a newer commit is pushed to the same branch, cancel the older, now-pointless run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint (ruff)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - name: Install dependencies exactly as locked
+        run: uv sync --locked
+      - name: Check for errors
+        run: uv run ruff check --output-format=github .
+      - name: Check formatting
+        run: uv run ruff format --check .
+
+  test:
+    name: Test (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false # finish every version even if one fails, to see the full picture
+      matrix:
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+          enable-cache: true # reuse downloaded packages between runs: faster CI
+      - name: Install dependencies exactly as locked
+        run: uv sync --locked
+      - name: Run the tests
+        run: uv run python -m pytest
