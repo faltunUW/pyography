@@ -577,7 +577,17 @@ Source: **GitHub Actions**), and open <https://faltunuw.github.io/pyography/>.
 
 **B. Find the bug** Claude plants in the docs.
 
-> *Notes:*
+> *Notes (2026-12-18):* **A:** Claude opened PR #1 (`main-qzsxwy` → `main`, 18 commits, all checks green).
+> Claude's access couldn't change the Pages setting, so the user set Settings → Pages → Source: GitHub
+> Actions and merged the PR. On `main`, CI and Docs both passed and **Publish to GitHub Pages** succeeded:
+> the site is live at <https://faltunuw.github.io/pyography/>. The working branch was restarted from the new
+> `main`.
+> **B (in chat):** planted a one-letter typo in a home-page link: `api.md#pyography.geodesic_distnace`. On a
+> normal site that's a dead link nobody notices. `mkdocs build --strict` stopped with
+> `contains a link 'api.md#pyography.geodesic_distnace', but the doc 'api.md' does not contain an anchor`
+> and `Aborted with 1 warnings in strict mode!`, so the Docs workflow would have refused to publish.
+> Lesson: `--strict` plus `validation: anchors: warn` (D-30) turns docs mistakes into build failures,
+> the same way tests do for code. Fixed by restoring the link.
 
 ### Quiz: Step 10 (reference)
 
@@ -594,6 +604,51 @@ Source: **GitHub Actions**), and open <https://faltunuw.github.io/pyography/>.
 5. **Explain this line:** `id-token: write`
    - It lets the deploy job request a short-lived OIDC token proving it's this repo's workflow, so GitHub Pages
      accepts the upload without any stored password.
+
+---
+
+## 2026-12-18 · Step 11: Release v0.1.0 to PyPI
+
+**What was built:** `.github/workflows/release.yml` (D-31): on a published GitHub Release it checks the tag
+against `pyproject.toml`, builds, runs `twine check --strict`, tests the built wheel on a clean Python 3.11,
+publishes to TestPyPI, then PyPI (trusted publishing), and attaches the files to the release. README links
+were made absolute so they work on PyPI; the docs site was added to `[project.urls]`. Checked locally: the name
+`pyography` is free on both indexes; `uv build` gives a 14 KB wheel and a 12 KB sdist containing only the
+library, `py.typed` and the license; `twine check --strict` passes; the wheel installed in an empty Python 3.11
+environment passes all 123 tests; `actionlint` is clean.
+
+**Study:** [`WALKTHROUGH.md` → Step 11](WALKTHROUGH.md#step-11--release-v010-to-pypi)
+
+### Hands-on: Step 11
+
+**A. One-time setup on PyPI (the user's accounts):** create accounts on pypi.org and test.pypi.org, turn on
+two-factor authentication, and add a **pending trusted publisher** on each (owner `faltunUW`, repo
+`pyography`, workflow `release.yml`, environment `pypi` / `testpypi`).
+
+**B. Release:** merge this step into `main`, then GitHub → Releases → Draft a new release → tag `v0.1.0` on
+`main` → Publish. Watch the Release workflow, then `pip install pyography`.
+
+**C. Find the bug** Claude plants.
+
+> *Notes:*
+
+### Quiz: Step 11 (reference)
+
+1. **What's the difference between a wheel and an sdist?**
+   - A wheel is a ready-to-install archive (no build step); an sdist is the source plus build config. `pip`
+     prefers wheels. `py3-none-any` means pure Python, so one wheel fits every platform.
+2. **Why test the built wheel and not just the source?**
+   - The package could be missing a file that exists in `src/`. Installing the wheel into an empty
+     environment tests exactly what users will get.
+3. **What is trusted publishing, and why is it safer than an API token?**
+   - PyPI trusts a specific repo + workflow + environment; GitHub issues a short-lived signed token per run.
+     No long-lived secret exists, so there's nothing to leak or rotate.
+4. **Why publish to TestPyPI first?**
+   - PyPI never allows a version number to be reused. TestPyPI is a dress rehearsal that catches problems
+     before they burn a real version.
+5. **Explain this line:** `if [ "$TAG" != "v$VERSION" ]; then ... exit 1; fi`
+   - It stops the release if the GitHub tag and the version in `pyproject.toml` disagree, so the package's
+     version always matches its tag.
 
 ---
 

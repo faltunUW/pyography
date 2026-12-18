@@ -822,3 +822,67 @@ uv run --group docs mkdocs serve
 ```
 
 Starts a local web server at <http://127.0.0.1:8000> that rebuilds the site every time a file is saved.
+
+---
+
+## Step 11 · Release v0.1.0 to PyPI
+
+**Goal:** `pip install pyography` works for anyone. A person decides *when* to release; a workflow does the
+rest the same way every time.
+
+### The flow
+
+```text
+You: GitHub → Releases → "Publish release" (tag v0.1.0)
+ └─ release.yml
+     ├─ build              tag == version? → uv build → twine check → test the wheel on a clean 3.11
+     ├─ publish-testpypi   upload to test.pypi.org         (dress rehearsal)
+     ├─ publish-pypi       upload to pypi.org               (the real thing)
+     └─ attach-to-release  add the .whl and .tar.gz to the GitHub Release page
+```
+
+### Concept 1: sdist and wheel
+
+`uv build` makes two files in `dist/`:
+
+| File | What it is | Who uses it |
+|---|---|---|
+| `pyography-0.1.0-py3-none-any.whl` | a **wheel**: ready to unzip into `site-packages` | `pip install` (fast, nothing to build) |
+| `pyography-0.1.0.tar.gz` | an **sdist** (source distribution): the source + `pyproject.toml` | tools that build from source |
+
+`py3-none-any` in the wheel's name means: any Python 3, no compiled code, any operating system. It works
+everywhere because pyography is pure Python.
+
+### Concept 2: check the package, not just the code
+
+Three checks run on the **built files**, not on our source folder:
+1. List the contents: only the library, `py.typed` and the license, with no tests, data or notebooks.
+2. `twine check --strict`: PyPI's own rules for the metadata and the README.
+3. Install the wheel into an empty environment and run all 123 tests against it. This catches files that
+   exist in `src/` but were left out of the package.
+
+### Concept 3: why the README links had to change
+
+PyPI displays `README.md` as the project page but has none of the repo's other files, so `docs/images/...`
+or `LICENSE` would be broken links there. Absolute `https://github.com/...` URLs work everywhere.
+
+### Concept 4: trusted publishing (OIDC)
+
+The old way: create a PyPI API token and store it as a GitHub secret, a password that can leak. The new way:
+you tell PyPI once, "trust the workflow `release.yml` in `faltunUW/pyography`, environment `pypi`". At
+upload time, GitHub gives the job a short-lived signed token (`id-token: write`), PyPI checks it matches, and
+the upload is accepted. Nothing secret is stored anywhere. Docs: <https://docs.pypi.org/trusted-publishers/>
+
+### Concept 5: TestPyPI and version numbers
+
+PyPI never lets a version number be reused, even after deleting it. A mistake in `0.1.0` would need a
+`0.1.1`. TestPyPI is a separate practice index, so the workflow uploads there first and stops if that fails.
+
+### Concept 6: the tag check
+
+```bash
+if [ "$TAG" != "v$VERSION" ]; then echo "::error::..."; exit 1; fi
+```
+
+The release tag (`v0.1.0`) and `pyproject.toml`'s version (`0.1.0`) must agree, or the job stops. It
+prevents publishing "v0.2.0" that is really 0.1.0 inside.

@@ -37,6 +37,7 @@ dependencies = [
 
 [project.urls]
 Homepage = "https://github.com/faltunUW/pyography"
+Documentation = "https://faltunuw.github.io/pyography/"
 Source = "https://github.com/faltunUW/pyography"
 Issues = "https://github.com/faltunUW/pyography/issues"
 
