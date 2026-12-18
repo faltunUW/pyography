@@ -17,7 +17,7 @@ fails with a clear message. It doesn't invent any new geometry or projection mat
 ## Build progress
 
 ```
-████████████████░░░░  80%   (step 10 of 12: docs site built; publishing and bug hunt left)
+████████████████░░░░  82%   (step 10 of 12: docs site live; bug hunt left)
 ```
 
 Each of the 12 steps counts equally (about 8.3%). A step counts as done when its code, tests and bug hunt are finished.
@@ -33,7 +33,7 @@ Each of the 12 steps counts equally (about 8.3%). A step counts as done when its
 | 7 | `initial_bearing` | ✅ Done |
 | 8 | CI on GitHub Actions | ✅ Done |
 | 9 | Seattle example notebook | ✅ Done |
-| 10 | Docs website | 🔄 60%: built; publishing (needs merge to main) and bug hunt left |
+| 10 | Docs website | 🔄 80%: built and live at faltunuw.github.io/pyography; bug hunt left |
 | 11 | Release v0.1.0 to PyPI | ⬜ |
 | 12 | Wrap-up and interview notes | ⬜ |
 

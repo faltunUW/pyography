@@ -577,7 +577,11 @@ Source: **GitHub Actions**), and open <https://faltunuw.github.io/pyography/>.
 
 **B. Find the bug** Claude plants in the docs.
 
-> *Notes:*
+> *Notes (2026-12-18):* **A:** Claude opened PR #1 (`main-qzsxwy` → `main`, 18 commits, all checks green).
+> Claude's access couldn't change the Pages setting, so the user set Settings → Pages → Source: GitHub
+> Actions and merged the PR. On `main`, CI and Docs both passed and **Publish to GitHub Pages** succeeded:
+> the site is live at <https://faltunuw.github.io/pyography/>. The working branch was restarted from the new
+> `main`.
 
 ### Quiz: Step 10 (reference)
 
