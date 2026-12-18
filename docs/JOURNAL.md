@@ -630,7 +630,14 @@ two-factor authentication, and add a **pending trusted publisher** on each (owne
 
 **C. Find the bug** Claude plants.
 
-> *Notes:*
+> *Notes (2026-12-18):* **A:** the user created accounts on pypi.org and test.pypi.org with 2FA and added a
+> pending trusted publisher on each (`release.yml`, environments `pypi` / `testpypi`). Nothing was needed on
+> GitHub: the environments are created on first use. **B:** Claude opened PR #2; the user merged it and
+> published release **v0.1.0** from `main` (fixing a `##First` heading to `## First` first). The Release
+> workflow passed all four jobs (build 12 s → TestPyPI 20 s → PyPI 19 s → attach 7 s). PyPI lists
+> pyography 0.1.0 with both files and all four project links; installed from PyPI into an empty
+> environment, it imports as 0.1.0 and returns Seattle → Portland = 233,951 m. README and docs now say
+> `pip install pyography`, with PyPI badges.
 
 ### Quiz: Step 11 (reference)
 

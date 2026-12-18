@@ -36,11 +36,11 @@ utm_crs_for(47.6062, -122.3321)  # 32610: UTM zone 10N
 
 ## Install
 
-pyography isn't on PyPI yet (planned for v0.1.0). Until then, install it from GitHub:
-
 ```bash
-pip install git+https://github.com/faltunUW/pyography.git
+pip install pyography
 ```
+
+or, with uv: `uv add pyography`. The package is on [PyPI](https://pypi.org/project/pyography/).
 
 Requires Python 3.11 or newer.
 

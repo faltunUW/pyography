@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/faltunUW/pyography/actions/workflows/ci.yml/badge.svg)](https://github.com/faltunUW/pyography/actions/workflows/ci.yml)
 [![Docs](https://github.com/faltunUW/pyography/actions/workflows/docs.yml/badge.svg)](https://faltunuw.github.io/pyography/)
+[![PyPI](https://img.shields.io/pypi/v/pyography)](https://pypi.org/project/pyography/)
+[![Python](https://img.shields.io/pypi/pyversions/pyography)](https://pypi.org/project/pyography/)
 
 **Documentation:** <https://faltunuw.github.io/pyography/>
 
@@ -12,12 +14,12 @@ pyography wraps proven libraries (PyProj, Shapely, GeoPandas) behind one consist
 are always passed as `lat, lon`, results are always in SI units (meters, seconds, m/s), and bad input
 fails with a clear message. It doesn't invent any new geometry or projection math.
 
-> **Status:** early development (v0.1.0 in progress). All six functions below are built and tested; not yet released on PyPI.
+> **Status:** v0.1.0 released on [PyPI](https://pypi.org/project/pyography/) (alpha). Install with `pip install pyography`.
 
 ## Build progress
 
 ```
-█████████████████░░░  88%   (step 11 of 12: release workflow built; PyPI setup, release and bug hunt left)
+██████████████████░░  90%   (step 11 of 12: v0.1.0 released on PyPI; bug hunt left)
 ```
 
 Each of the 12 steps counts equally (about 8.3%). A step counts as done when its code, tests and bug hunt are finished.
@@ -34,10 +36,10 @@ Each of the 12 steps counts equally (about 8.3%). A step counts as done when its
 | 8 | CI on GitHub Actions | ✅ Done |
 | 9 | Seattle example notebook | ✅ Done |
 | 10 | Docs website | ✅ Done: live at [faltunuw.github.io/pyography](https://faltunuw.github.io/pyography/) |
-| 11 | Release v0.1.0 to PyPI | 🔄 60%: workflow built and checked; PyPI setup, release and bug hunt left |
+| 11 | Release v0.1.0 to PyPI | 🔄 80%: released at [pypi.org/project/pyography](https://pypi.org/project/pyography/); bug hunt left |
 | 12 | Wrap-up and interview notes | ⬜ |
 
-## Planned API (v0.1.0)
+## API (v0.1.0)
 
 | Function | What it does |
 |---|---|
