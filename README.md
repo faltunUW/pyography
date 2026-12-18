@@ -19,7 +19,7 @@ fails with a clear message. It doesn't invent any new geometry or projection mat
 ## Build progress
 
 ```
-██████████████████░░  90%   (step 11 of 12: v0.1.0 released on PyPI; bug hunt left)
+██████████████████░░  92%   (11 of 12 steps done; next: step 12, wrap-up and interview notes)
 ```
 
 Each of the 12 steps counts equally (about 8.3%). A step counts as done when its code, tests and bug hunt are finished.
@@ -36,7 +36,7 @@ Each of the 12 steps counts equally (about 8.3%). A step counts as done when its
 | 8 | CI on GitHub Actions | ✅ Done |
 | 9 | Seattle example notebook | ✅ Done |
 | 10 | Docs website | ✅ Done: live at [faltunuw.github.io/pyography](https://faltunuw.github.io/pyography/) |
-| 11 | Release v0.1.0 to PyPI | 🔄 80%: released at [pypi.org/project/pyography](https://pypi.org/project/pyography/); bug hunt left |
+| 11 | Release v0.1.0 to PyPI | ✅ Done: [pypi.org/project/pyography](https://pypi.org/project/pyography/) |
 | 12 | Wrap-up and interview notes | ⬜ |
 
 ## API (v0.1.0)

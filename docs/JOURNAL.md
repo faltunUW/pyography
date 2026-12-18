@@ -638,6 +638,12 @@ two-factor authentication, and add a **pending trusted publisher** on each (owne
 > pyography 0.1.0 with both files and all four project links; installed from PyPI into an empty
 > environment, it imports as 0.1.0 and returns Seattle → Portland = 233,951 m. README and docs now say
 > `pip install pyography`, with PyPI badges.
+> **C (in chat):** planted the classic release mistake: publishing release `v0.2.0` while `pyproject.toml`
+> still says `0.1.0`. The exact script from `release.yml`'s first step, run with `TAG=v0.2.0`, printed
+> `::error::Tag v0.2.0 does not match version v0.1.0 in pyproject.toml` and exited 1, so nothing would be
+> built or uploaded. With `TAG=v0.1.0` it passed. Without this check, the workflow would build 0.1.0 again
+> and PyPI would reject it ("File already exists"), but only after TestPyPI, leaving a GitHub release whose
+> tag doesn't match its package. Lesson: check cheap things first, and fail before anything is public.
 
 ### Quiz: Step 11 (reference)
 
