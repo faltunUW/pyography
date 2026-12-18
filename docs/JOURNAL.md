@@ -630,7 +630,20 @@ two-factor authentication, and add a **pending trusted publisher** on each (owne
 
 **C. Find the bug** Claude plants.
 
-> *Notes:*
+> *Notes (2026-12-18):* **A:** the user created accounts on pypi.org and test.pypi.org with 2FA and added a
+> pending trusted publisher on each (`release.yml`, environments `pypi` / `testpypi`). Nothing was needed on
+> GitHub: the environments are created on first use. **B:** Claude opened PR #2; the user merged it and
+> published release **v0.1.0** from `main` (fixing a `##First` heading to `## First` first). The Release
+> workflow passed all four jobs (build 12 s → TestPyPI 20 s → PyPI 19 s → attach 7 s). PyPI lists
+> pyography 0.1.0 with both files and all four project links; installed from PyPI into an empty
+> environment, it imports as 0.1.0 and returns Seattle → Portland = 233,951 m. README and docs now say
+> `pip install pyography`, with PyPI badges.
+> **C (in chat):** planted the classic release mistake: publishing release `v0.2.0` while `pyproject.toml`
+> still says `0.1.0`. The exact script from `release.yml`'s first step, run with `TAG=v0.2.0`, printed
+> `::error::Tag v0.2.0 does not match version v0.1.0 in pyproject.toml` and exited 1, so nothing would be
+> built or uploaded. With `TAG=v0.1.0` it passed. Without this check, the workflow would build 0.1.0 again
+> and PyPI would reject it ("File already exists"), but only after TestPyPI, leaving a GitHub release whose
+> tag doesn't match its package. Lesson: check cheap things first, and fail before anything is public.
 
 ### Quiz: Step 11 (reference)
 
@@ -652,10 +665,22 @@ two-factor authentication, and add a **pending trusted publisher** on each (owne
 
 ---
 
+## 2026-12-18 · Step 12: Wrap-up and interview notes
+
+**What was built:** `docs/SKILLS.md` (public, also on the docs site): every tool, technique and term used,
+what it means, how it was used here, how it helped, and the skills it demonstrates, each with evidence.
+`private/interview_prep.md` and `.html` (git-ignored, the user's copy only, D-32): how to talk about the
+AI-assisted build honestly, a 30-second pitch, résumé bullets, 9 STAR stories with skills, terms and
+follow-ups, 20 technical and 6 behavioral questions with answers, and the key numbers. Facts were checked
+against the repo before writing; one wrong figure ("84 rows" → 62) was caught and fixed. PLAN §6's
+definition of done is fully ticked, with evidence.
+
+**Project complete:** six functions, 123 tests, CI on Python 3.11–3.14, a Seattle notebook, a live docs site
+and v0.1.0 on PyPI.
+
+---
+
 ## Interview material
 
-### STAR stories
-*(Written at wrap-up, step 12.)*
-
-### Likely interview questions
-*(Five questions with answers, written at wrap-up.)*
+Kept privately in `private/interview_prep.html` (not on GitHub, D-32). The public summary of tools,
+techniques and skills is [`SKILLS.md`](SKILLS.md).

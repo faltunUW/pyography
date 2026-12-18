@@ -34,3 +34,6 @@ Thumbs.db
 
 # Local Claude Code settings
 .claude/settings.local.json
+
+# Personal notes (interview prep), kept off GitHub on purpose
+private/

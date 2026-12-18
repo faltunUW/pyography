@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/faltunUW/pyography/actions/workflows/ci.yml/badge.svg)](https://github.com/faltunUW/pyography/actions/workflows/ci.yml)
 [![Docs](https://github.com/faltunUW/pyography/actions/workflows/docs.yml/badge.svg)](https://faltunuw.github.io/pyography/)
+[![PyPI](https://img.shields.io/pypi/v/pyography)](https://pypi.org/project/pyography/)
+[![Python](https://img.shields.io/pypi/pyversions/pyography)](https://pypi.org/project/pyography/)
 
 **Documentation:** <https://faltunuw.github.io/pyography/>
 
@@ -12,12 +14,12 @@ pyography wraps proven libraries (PyProj, Shapely, GeoPandas) behind one consist
 are always passed as `lat, lon`, results are always in SI units (meters, seconds, m/s), and bad input
 fails with a clear message. It doesn't invent any new geometry or projection math.
 
-> **Status:** early development (v0.1.0 in progress). All six functions below are built and tested; not yet released on PyPI.
+> **Status:** v0.1.0 released on [PyPI](https://pypi.org/project/pyography/) (alpha). Install with `pip install pyography`.
 
 ## Build progress
 
 ```
-█████████████████░░░  88%   (step 11 of 12: release workflow built; PyPI setup, release and bug hunt left)
+████████████████████  100%  (12 of 12 steps done: v0.1.0 released)
 ```
 
 Each of the 12 steps counts equally (about 8.3%). A step counts as done when its code, tests and bug hunt are finished.
@@ -34,10 +36,10 @@ Each of the 12 steps counts equally (about 8.3%). A step counts as done when its
 | 8 | CI on GitHub Actions | ✅ Done |
 | 9 | Seattle example notebook | ✅ Done |
 | 10 | Docs website | ✅ Done: live at [faltunuw.github.io/pyography](https://faltunuw.github.io/pyography/) |
-| 11 | Release v0.1.0 to PyPI | 🔄 60%: workflow built and checked; PyPI setup, release and bug hunt left |
-| 12 | Wrap-up and interview notes | ⬜ |
+| 11 | Release v0.1.0 to PyPI | ✅ Done: [pypi.org/project/pyography](https://pypi.org/project/pyography/) |
+| 12 | Wrap-up and interview notes | ✅ Done |
 
-## Planned API (v0.1.0)
+## API (v0.1.0)
 
 | Function | What it does |
 |---|---|
@@ -80,6 +82,7 @@ uv run --group docs mkdocs serve   # preview the docs site at http://127.0.0.1:8
 ## How this was built
 
 Developed with AI pair-programming (Claude Code); design decisions documented in [`docs/`](https://github.com/faltunUW/pyography/tree/main/docs).
+Tools, techniques and skills used: [`docs/SKILLS.md`](https://github.com/faltunUW/pyography/blob/main/docs/SKILLS.md).
 See [`docs/DECISIONS.md`](https://github.com/faltunUW/pyography/blob/main/docs/DECISIONS.md) for the reasoning behind each choice and
 [`docs/PLAN.md`](https://github.com/faltunUW/pyography/blob/main/docs/PLAN.md) for the full project plan.
 

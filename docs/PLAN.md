@@ -128,13 +128,13 @@ Steps without much code (CI, docs site, release) use the parts that fit: predict
 
 ## 6. Validation and definition of done
 
-- [ ] `pip install pyography` (or install from the wheel) works in a **fresh** virtual environment.
-- [ ] All tests pass locally and in CI on Python 3.11–3.14.
-- [ ] Geodesic distances match the GeographicLib reference values within 1 mm. Reprojections match PyProj within 1e-6 m.
-- [ ] Every invalid input produces a clear, tested error message.
-- [ ] API docs are live on GitHub Pages; the example notebook runs top to bottom.
-- [ ] `v0.1.0` is tagged and released.
-- [ ] `README`, `DECISIONS.md`, `JOURNAL.md` and `WALKTHROUGH.md` are complete; the user has answered every quiz.
+- [x] `pip install pyography` (or install from the wheel) works in a **fresh** virtual environment. *(Wheel tested in a clean env in every release run; installed from PyPI in an empty env, 2026-12-18.)*
+- [x] All tests pass locally and in CI on Python 3.11–3.14. *(123 tests; `ci.yml` matrix.)*
+- [x] Geodesic distances match the GeographicLib reference values within 1 mm. Reprojections match PyProj within 1e-6 m. *(`test_distance.py`, `test_to_crs.py`.)*
+- [x] Every invalid input produces a clear, tested error message. *(`pytest.raises(..., match=...)` throughout.)*
+- [x] API docs are live on GitHub Pages; the example notebook runs top to bottom. *(faltunuw.github.io/pyography; `nbconvert --execute`.)*
+- [x] `v0.1.0` is tagged and released. *(GitHub release + PyPI, 2026-12-18.)*
+- [x] `README`, `DECISIONS.md`, `JOURNAL.md` and `WALKTHROUGH.md` are complete. *(Quizzes became reference notes with answers instead of being asked, D-25.)*
 
 ---
 

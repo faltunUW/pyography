@@ -30,6 +30,7 @@ nav:
   - User guide: guide.md
   - "Example: Seattle": example.md
   - API reference: api.md
+  - Tools, techniques and skills: SKILLS.md
   - Project notes:
       - Decisions: DECISIONS.md
       - Walkthrough: WALKTHROUGH.md
