@@ -1,5 +1,10 @@
 # pyography
 
+[![CI](https://github.com/faltunUW/pyography/actions/workflows/ci.yml/badge.svg)](https://github.com/faltunUW/pyography/actions/workflows/ci.yml)
+[![Docs](https://github.com/faltunUW/pyography/actions/workflows/docs.yml/badge.svg)](https://faltunuw.github.io/pyography/)
+
+**Documentation:** <https://faltunuw.github.io/pyography/>
+
 Small, well-tested Python helpers for coordinates, coordinate reference systems (CRS), geodesic distance
 and GPS trajectories.
 
@@ -7,12 +12,12 @@ pyography wraps proven libraries (PyProj, Shapely, GeoPandas) behind one consist
 are always passed as `lat, lon`, results are always in SI units (meters, seconds, m/s), and bad input
 fails with a clear message. It doesn't invent any new geometry or projection math.
 
-> **Status:** early development (v0.1.0 in progress). The functions below are planned, not yet available.
+> **Status:** early development (v0.1.0 in progress). All six functions below are built and tested; not yet released on PyPI.
 
 ## Build progress
 
 ```
-████░░░░░░░░░░░░░░░░  22%   (step 3 of 12: validate_coords, your tests and bug hunt left)
+████████████████░░░░  80%   (step 10 of 12: docs site built; publishing and bug hunt left)
 ```
 
 Each of the 12 steps counts equally (about 8.3%). A step counts as done when its code, tests and bug hunt are finished.
@@ -21,14 +26,14 @@ Each of the 12 steps counts equally (about 8.3%). A step counts as done when its
 |---|---|---|
 | 1 | Scaffold | ✅ Done |
 | 2 | Contracts (signatures and docstrings) | ✅ Done |
-| 3 | `validate_coords` | 🔄 60%: built and tested; your 3 tests and bug hunt left |
-| 4 | `geodesic_distance` + `utm_crs_for` | ⬜ |
-| 5 | `to_crs` | ⬜ |
-| 6 | `trajectory_stats` | ⬜ |
-| 7 | `initial_bearing` (written by me) | ⬜ |
-| 8 | CI on GitHub Actions | ⬜ |
-| 9 | Seattle example notebook | ⬜ |
-| 10 | Docs website | ⬜ |
+| 3 | `validate_coords` | ✅ Done |
+| 4 | `geodesic_distance` + `utm_crs_for` | ✅ Done |
+| 5 | `to_crs` | ✅ Done |
+| 6 | `trajectory_stats` | ✅ Done |
+| 7 | `initial_bearing` | ✅ Done |
+| 8 | CI on GitHub Actions | ✅ Done |
+| 9 | Seattle example notebook | ✅ Done |
+| 10 | Docs website | 🔄 60%: built; publishing (needs merge to main) and bug hunt left |
 | 11 | Release v0.1.0 to PyPI | ⬜ |
 | 12 | Wrap-up and interview notes | ⬜ |
 
@@ -43,6 +48,23 @@ Each of the 12 steps counts equally (about 8.3%). A step counts as done when its
 | `trajectory_stats(df)` | Distance, duration, mean and max speed of a GPS track |
 | `initial_bearing(lat1, lon1, lat2, lon2)` | Compass direction from A to B, 0–360° |
 
+## Example: Seattle neighborhoods
+
+[`examples/seattle_demo.ipynb`](examples/seattle_demo.ipynb) runs all six functions on the City of Seattle's
+94 neighborhoods: it picks UTM zone 10N, measures areas that match the city's official values to within
+0.07%, finds distances and directions from Capitol Hill, and summarizes a messy GPS walk to Pike Place Market.
+
+![Seattle neighborhoods in UTM zone 10N, with a walk from Broadway to Pike-Market](docs/images/seattle_map.png)
+
+To run it yourself:
+
+```bash
+uv sync --group notebook
+uv run python scripts/download_sample.py   # ~2 MB, public domain; not stored in the repo
+```
+
+Then open the notebook in VS Code or Jupyter and choose **Run All**.
+
 ## Development
 
 Requires [uv](https://docs.astral.sh/uv/) and Python 3.11 or newer.
@@ -52,6 +74,7 @@ uv sync                 # create .venv and install the package plus dev tools
 uv run python -m pytest # run the tests
 uv run ruff check .     # lint
 uv run ruff format .    # format
+uv run --group docs mkdocs serve   # preview the docs site at http://127.0.0.1:8000
 ```
 
 ## How this was built

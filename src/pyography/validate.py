@@ -38,7 +38,7 @@ def validate_coords(
 
     Returns:
         ``(lat, lon)`` as two float64 NumPy arrays with the same shape, ready for the
-        other pyography functions to use.
+            other pyography functions to use.
 
     Raises:
         TypeError: If a value is ``None`` or not a number.

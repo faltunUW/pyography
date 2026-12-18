@@ -40,9 +40,16 @@ Most errors are found faster by asking these questions, in order:
 | [E-007](#e-007--an-application-control-policy-has-blocked-this-file) | `Application Control policy has blocked this file` · `os error 4551` | Windows security | 1 |
 | [E-008](#e-008--a-comment-turned-into-code-f821-f842) | `F821 Undefined name` · `F842 ... annotated but never used` | ruff | 2 |
 | [E-009](#e-009--numpy-turns-a-list-of-numbers-and-text-into-all-text) | `Regex pattern did not match` · `<U32` | NumPy / pytest | 3 |
+| [E-010](#e-010--ruff-ruf003-ambiguous--and-ruf043-regex-metacharacters-in-match) | `RUF003 ambiguous` · `RUF043 metacharacters` | ruff | 5 |
+| [E-011](#e-011--a-tests-expected-number-was-wrong-not-the-code) | `AssertionError` · wrong expected value | pytest | 5 |
+| [E-012](#e-012--bearings-disagree-with-reference-data-for-nearly-antipodal-points) | `test_matches_geographiclib_reference_azimuths` · antipodal | geometry / pytest | 7 |
+| [E-013](#e-013--tests-pass-locally-but-fail-in-ci-filenotfounderror-for-testsdata) | `FileNotFoundError` · `tests/data` · works locally, fails in CI | git / CI | 8 |
+| [E-014](#e-014--connect-tunnel-failed-response-403-when-downloading-the-seattle-data) | `CONNECT tunnel failed, response 403` · `services.arcgis.com` | network (cloud session) | 9 |
+| [E-015](#e-015--modulenotfounderror-no-module-named-pyography-on-a-mac-after-uv-sync-succeeded) | `ModuleNotFoundError: No module named 'pyography'` · Mac · `hidden` `.pth` | macOS / Python 3.13 | 9 |
 | [N-001](#n-001--lf-will-be-replaced-by-crlf) | `LF will be replaced by CRLF` | git | 1 |
 | [N-002](#n-002--resolved-19-packages--checked-17-packages) | `Resolved 19 packages` · `Checked 17 packages` | uv | 1 |
 | [N-003](#n-003--first-test-run-takes-20-seconds) | slow first `pytest` run · `passed in 20` | Python / Windows | 2 |
+| [N-004](#n-004--build_systemrequires--does-not-contain-the-current-uv-version) | `build_system.requires` · `does not contain the current uv version` | uv / CI | 8 |
 
 **E-** entries are real errors. **N-** entries are messages that look alarming but aren't problems.
 
@@ -211,6 +218,105 @@ Most errors are found faster by asking these questions, in order:
 
 ---
 
+### E-010 · ruff `RUF003` (ambiguous `×`) and `RUF043` (regex metacharacters in `match=`)
+- **Date / who:** 2026-12-17 · Claude · Step 5, writing tests
+- **Symptom:**
+  ```
+  RUF003 Comment contains ambiguous `×` (MULTIPLICATION SIGN). Did you mean `x`?
+  RUF043 Pattern passed to `match=` contains metacharacters but is neither escaped nor raw
+  ```
+- **Layer:** ruff (the tests ran fine).
+- **Cause:** `RUF003`: a look-alike Unicode character in a comment, which ruff flags because such characters
+  can hide bugs in code. `RUF043`: `match="... geoms.crs ..."` is a regular expression, where `.` means
+  "any character", so the pattern was looser than intended.
+- **Fix:** wrote `x` instead of `×`, and used a raw string with an escaped dot: `match=r"geoms\.crs"`.
+- **Prevent:** stick to plain ASCII in code and comments; in `match=`, escape `. ( ) [ ] ? * +` with `\`
+  inside an `r"..."` string, or wrap the text in `re.escape(...)`.
+
+### E-011 · A test's expected number was wrong, not the code
+- **Date / who:** 2026-12-17 · Claude · Step 5, writing tests
+- **Symptom:** `FAILED tests/test_to_crs.py::test_polygon_keeps_all_its_corners - assert 8362...`
+- **Layer:** the test (arithmetic in the expectation).
+- **Cause:** a 0.1° × 0.1° square near Seattle is about 7.5 km × 11.1 km = **83 million** m². The test
+  expected 7–9 million: a factor-of-10 slip when converting km² to m² (1 km² = 1,000,000 m²).
+- **Fix:** changed the expected range to 80–87 million m².
+- **Prevent:** when a test fails, check the expected value before touching the code. Work the unit
+  conversion out on paper, or compute it once in Python and look at the result.
+
+---
+
+### E-012 · Bearings disagree with reference data for nearly antipodal points
+- **Date / who:** 2026-12-17 · Claude · Step 7, writing tests
+- **Symptom:** `FAILED tests/test_bearing.py::test_matches_geographiclib_reference_azimuths`. 16 of 100 rows
+  differed from GeographicLib's `azi1` by up to 0.00004°, while the median difference was 3e-14°.
+- **Layer:** geometry (the test's expectation, not the code).
+- **Cause:** all 16 rows are **nearly antipodal**: 19,970+ km apart, close to the opposite side of the
+  Earth (half the circumference is ~20,004 km). Near the antipode, many directions lead to almost the same
+  end point, so the bearing is *ill-conditioned*: the tiny rounding in the file's inputs (lat1 has 12
+  decimals) shifts the bearing slightly without changing where you arrive. Following our bearing for the
+  reference distance still lands within 6 nanometers of the reference end point.
+- **Fix:** the exact-angle test now skips pairs over 19,900 km, and a new test checks the physical meaning
+  on every row: set off in our direction, travel `s12`, and arrive within 1 mm of point 2 (`Geod.fwd`).
+- **Prevent:** when a numeric test fails on a few rows only, look at what those rows share before changing
+  code. Test what a number *means* (where it takes you), not only its digits.
+
+---
+
+### E-013 · Tests pass locally but fail in CI: `FileNotFoundError` for `tests/data/`
+- **Date / who:** 2026-12-17 · Claude · Step 8, first CI run
+- **Symptom:** lint passed, but all 4 test jobs failed on GitHub with:
+  ```
+  FileNotFoundError: [Errno 2] No such file or directory: '/home/runner/work/pyography/pyography/tests/data/geodtest_subset.csv'
+  ```
+- **Layer:** git (`.gitignore`), revealed by CI.
+- **Cause:** `.gitignore` has `data/` to keep downloaded datasets out of the repo (plan Q24). The pattern has
+  no leading `/`, so it matches a `data` folder **anywhere**, including `tests/data/`. The reference file
+  from step 4 was never committed; it existed only on the machine that created it. The classic "works on
+  my machine" bug.
+- **Fix:** added the exception `!tests/data/` to `.gitignore` and committed the file.
+- **Prevent:** after adding a new file, check `git status` shows it (or `git check-ignore -v <file>` to see
+  which rule hides it). CI runs on a fresh copy of the repo, so it catches this every time.
+
+---
+
+### E-014 · `CONNECT tunnel failed, response 403` when downloading the Seattle data
+- **Date / who:** 2026-12-17 · Claude · Step 9, in the cloud session
+- **Symptom:** `curl: (56) CONNECT tunnel failed, response 403` for `services.arcgis.com`, with a proxy note
+  that the session's network settings don't allow this host.
+- **Layer:** network (the Claude Code cloud environment's allowlist), not the script.
+- **Cause:** cloud sessions only reach approved hosts (package registries, GitHub, and so on). The city's
+  ArcGIS server wasn't on the list.
+- **Fix:** created a personal cloud environment named **pyography** that also allows `services.arcgis.com`
+  (approved by the user). On your own computer there is no such restriction: the script just works.
+- **Prevent:** when a project needs a new data host in the cloud, add it to the project's environment once.
+
+---
+
+### E-015 · `ModuleNotFoundError: No module named 'pyography'` on a Mac, after `uv sync` succeeded
+- **Date / who:** 2026-12-17 · user · Step 9, setting up a second laptop (macOS, Python 3.13)
+- **Symptom:** `uv sync` reports success, but every test file fails at `import pyography`:
+  ```
+  E   ModuleNotFoundError: No module named 'pyography'
+  ```
+- **Layer:** macOS file flags + Python 3.13's `site` module (not our code, not uv).
+- **Cause:** uv installs pyography in *editable* mode through a small link file,
+  `.venv/lib/python3.13/site-packages/pyography.pth`, which tells Python "also look in `src/`". The project
+  was in `~/Documents`, which macOS syncs to iCloud, and that file had the macOS **`hidden`** flag set.
+  Since Python 3.13, Python **skips hidden `.pth` files** on purpose (a security measure), so it never
+  learned where pyography lives. Diagnosed with:
+  ```
+  ls -lO .venv/lib/python3.13/site-packages/ | grep pth
+  -rw-r--r--@ 1 ... staff  hidden  46 Dec 17 12:27 pyography.pth
+  ```
+- **Fix:** move the project out of the iCloud-synced folder and rebuild `.venv`:
+  `mv ~/Documents/pyography ~/Projects/` → `cd ~/Projects/pyography` → `rm -rf .venv` →
+  `uv sync --group notebook`. One-off alternative: `chflags nohidden .venv/lib/python3.13/site-packages/*.pth`
+  (it can come back after the next sync).
+- **Prevent:** keep code projects outside iCloud-synced folders (Desktop, Documents) on a Mac, e.g. in
+  `~/Projects`. Git and GitHub already back the code up.
+
+---
+
 ## Not actually errors
 
 ### N-001 · `LF will be replaced by CRLF`
@@ -237,6 +343,13 @@ Most errors are found faster by asking these questions, in order:
   Concept 7).
 
 ---
+
+### N-004 · `build_system.requires ... does not contain the current uv version`
+- **Seen:** 2026-12-17, in the CI log (step 8):
+  `warning: build_system.requires = ["uv-build>=0.11.7,<0.12.0"] does not contain the current uv version 0.13.17`
+- **Meaning:** CI installs the newest uv (0.13), while `pyproject.toml` asks for the `uv_build` backend from
+  the 0.11 series, the version used locally. uv just downloads that backend, so the build still works.
+- **Action:** none needed. When you upgrade uv locally (`uv self update`), also raise the `uv_build` range.
 
 ## Template for new entries
 

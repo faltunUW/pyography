@@ -217,7 +217,11 @@ as TROUBLESHOOTING E-009.
 
 **C. Find the bug** Claude plants after that.
 
-> *Notes:*
+> *Notes (2026-12-17):* At the user's request, Claude did A–C in the chat with the output shown. 27 tests
+> pass. Planted bug: `arr > high` became `arr >= high` in `_check_range`, so 90 and 180 were rejected.
+> `test_boundary_and_integer_values_are_accepted[90.0-180.0]` caught it with a self-contradicting message
+> ("lat is 90, outside the valid range -90 to 90"). None of the 3 new tests caught it: they test values
+> *past* the edge, and the bug sat *on* the edge, so both kinds of test are needed. Fixed by reverting to `>`.
 
 ### Quiz: Step 3 (reference)
 
@@ -236,6 +240,360 @@ as TROUBLESHOOTING E-009.
 5. **Explain this line:** `raise ValueError("...") from err`
    - It raises our clearer error while keeping NumPy's original error attached as the *cause*, so the
      traceback shows both, and no debugging information is lost.
+
+---
+
+## 2026-12-17 · Step 4: `geodesic_distance` + `utm_crs_for`
+
+**What was built:** `geodesic_distance` measures the true distance on the WGS84 ellipsoid with
+`pyproj.Geod.inv` (lat/lon swapped to PyProj's lon/lat in one commented line), for single points or arrays.
+`utm_crs_for` returns the UTM EPSG code, including the Norway and Svalbard exceptions, and rejects latitudes
+outside -80 to 84. Claude wrote 33 tests in `tests/test_distance.py` and `tests/test_crs.py`, including 100
+rows of GeographicLib's official reference data (all within 1 mm). 60 tests pass.
+
+**Decisions:** D-26 (zone formula instead of a database search), D-27 (GeographicLib reference subset).
+
+**Found while building:** a test docstring was too long for ruff (E501, already TROUBLESHOOTING E-005).
+
+**Study:** [`WALKTHROUGH.md` → Step 4](WALKTHROUGH.md#step-4--geodesic_distance--utm_crs_for)
+
+### Hands-on: Step 4
+
+**A. Add 3 tests**, one per sentence:
+
+1. *(test_distance.py)* The distance from the equator (0, 0) to the North Pole (90, 0) is about 10,001,966 m
+   (within 1 m).
+2. *(test_distance.py)* Passing a list of 2 start points and a list of 2 end points returns an array of 2
+   distances.
+3. *(test_crs.py)* Oslo (59.9, 10.75) is in zone 32 north, so it returns `32632`.
+
+**B. Run** `uv run python -m pytest` (expect `63 passed`) and `uv run ruff check .`, then commit and push.
+
+**C. Find the bug** Claude plants after that.
+
+> *Notes (2026-12-17):* At the user's request, Claude did A–C in the chat with the output shown. 63 tests
+> pass. Planted bug: `_WGS84.inv(lat1, lon1, lat2, lon2)`, lat first instead of PyProj's lon first. 9 tests
+> failed. Seattle → Portland became `nan` (a longitude of -122 read as a latitude is impossible), but
+> 1° along the equator gave 110,574 m instead of 111,319 m, a **silent wrong answer** (it measured 1° of
+> latitude instead). Lesson: swapped coordinates don't always crash, which is why the reference-data test
+> and the known-value tests exist. Fixed by restoring the lon-first order.
+
+### Quiz: Step 4 (reference)
+
+1. **Why use the WGS84 ellipsoid instead of the haversine formula?**
+   - Haversine assumes a perfect sphere; the Earth is flattened (≈21 km). Errors reach ~0.5%. WGS84 is what
+     GPS uses, so results match GPS and survey tools.
+2. **What does `Geod.inv` return, and why do we ignore two of the values?**
+   - Forward azimuth, back azimuth, distance. Only distance is needed here; the forward azimuth comes back in
+     step 7 (`initial_bearing`).
+3. **Why is the antimeridian a classic bug source?**
+   - Subtracting longitudes across ±180° gives ~360° instead of a small gap. A proper geodesic solver handles
+     the wrap-around; naive math goes the long way round the planet.
+4. **Why does `utm_crs_for` reject arrays but `geodesic_distance` accepts them?**
+   - It returns one EPSG integer; many points could fall in different zones, so one answer would be wrong for
+     some. Distance has one answer per pair, so arrays map naturally to arrays.
+5. **Explain this line:** `zone = min(math.floor((lon + 180) / 6) + 1, 60)`
+   - Shift longitude to 0..360, count 6° strips, round down (edge points go east), add 1 since zones start at
+     1, and cap at 60 because lon = 180 would otherwise give a nonexistent zone 61.
+
+---
+
+## 2026-12-17 · Step 5: `to_crs`
+
+**What was built:** `to_crs(geoms, dst, src=None)` reprojects a GeoDataFrame, GeoSeries or single Shapely
+geometry and returns the same type. GeoPandas objects use their own CRS (checked against `src` if both are
+given); bare geometries require `src`. Axis order is forced to x = longitude (`always_xy=True`). Missing,
+conflicting or invalid CRSs raise clear errors, and the input is never modified. Claude wrote 16 tests in
+`tests/test_to_crs.py`, including the PLAN's check against PyProj called directly (within 1e-6 m). 79 tests pass.
+
+**Found while building:** TROUBLESHOOTING E-010 (ruff `RUF003`/`RUF043`) and E-011 (a test expected 8 million
+m² instead of 83 million: the test was wrong, not the code). Also added `TypeError` for unsupported input to
+the docstring.
+
+**Study:** [`WALKTHROUGH.md` → Step 5](WALKTHROUGH.md#step-5--to_crs)
+
+### Hands-on: Step 5
+
+**A. Add 3 tests** to `tests/test_to_crs.py`, one per sentence:
+
+1. Reprojecting Seattle to Web Mercator (`"EPSG:3857"`) matches `pyproj_direct` to within 1e-6 m.
+2. A `LineString` with 3 points still has 3 points after reprojecting to 32610.
+3. Passing `None` as `geoms` raises `TypeError`.
+
+**B. Run** `uv run python -m pytest` (expect `82 passed`) and `uv run ruff check .`, then commit and push.
+
+**C. Find the bug** Claude plants after that.
+
+> *Notes (2026-12-17):* At the user's request, Claude did A–C in the chat with the output shown. 82 tests
+> pass. Planted bug: `always_xy=False` in `_reproject_geometry`. 6 tests failed, and Seattle became
+> `POINT (Infinity Infinity)`: PyProj read x = -122 as a latitude. The GeoDataFrame tests still passed,
+> because GeoPandas sets the axis order itself, which shows why Shapely and GeoPandas inputs each need
+> their own tests. Fixed by restoring `always_xy=True`. Also: `ruff format` flagged a code example in
+> WALKTHROUGH.md (already TROUBLESHOOTING E-006); fixed with `uv run ruff format docs/WALKTHROUGH.md`.
+
+### Quiz: Step 5 (reference)
+
+1. **What is a CRS, and why does mixing two of them cause errors?**
+   - It defines what coordinate numbers mean (degrees on an ellipsoid, meters in a projection). Treating
+     numbers from one CRS as another puts data in the wrong place, often silently.
+2. **What does `always_xy=True` protect against?**
+   - EPSG:4326 officially lists latitude first, but geometries store x = longitude first. Without the flag,
+     PyProj swaps the meaning and the results are wrong or infinite.
+3. **Why does `to_crs` refuse to guess a missing CRS?**
+   - A wrong guess gives believable but wrong coordinates with no error. Failing loudly makes the user state
+     the CRS once, correctly.
+4. **Why does a Shapely geometry need `src` but a GeoDataFrame doesn't?**
+   - GeoPandas objects carry a `.crs`; a Shapely geometry is just numbers with no CRS attached.
+5. **Explain this line:** `geoms = geoms.set_crs(src)`
+   - It labels data that has no CRS with the one the caller gave. `set_crs` doesn't change coordinates and
+     returns a copy, so the caller's object stays untouched; reassigning `geoms` only changes the local name.
+
+---
+
+## 2026-12-17 · Step 6: `trajectory_stats`
+
+**What was built:** `trajectory_stats` checks the DataFrame (type, emptiness, columns, coordinates, datetime
+type, missing times), then applies the D-06 cleaning rules in order: sort by time, drop exact duplicates
+with a warning, and raise when two rows share a time but not a place. It sums `geodesic_distance` over
+consecutive segments in one vectorized call. Claude wrote 21 tests in `tests/test_trajectory.py`; all 103
+pass. Coordinates are validated *before* sorting, so an error names the row's original position. `TypeError`
+for a non-DataFrame was added to the docstring.
+
+**Study:** [`WALKTHROUGH.md` → Step 6](WALKTHROUGH.md#step-6--trajectory_stats)
+
+### Hands-on: Step 6
+
+**A. Add 3 tests** to `tests/test_trajectory.py`, one per sentence:
+
+1. A track whose points are all at the same place gives a total distance of 0 and a max speed of 0.
+2. Three identical copies of one row warn "Dropped 2" and leave `n_points == 1`.
+3. A time column of plain numbers (`[0, 60, 120]`) raises `TypeError`.
+
+**B. Run** `uv run python -m pytest` (expect `106 passed`) and `uv run ruff check .`, then commit and push.
+
+**C. Find the bug** Claude plants after that.
+
+> *Notes (2026-12-17):* At the user's request, Claude did A–C in the chat with the output shown. 106 tests
+> pass. Planted bug: Rule 1 (sort by time) deleted from `_clean`. Only **1** test failed
+> (`test_unsorted_rows_give_the_same_result`); every other test uses already-sorted data. On a shuffled
+> track the result was nonsense: 445 m instead of 333 m, a duration of **-60 s** and a mean speed of
+> **-7.4 m/s**. Lesson: one well-aimed test can be the only guard on a rule, and impossible outputs
+> (negative time) are a sign a cleaning step is missing. Fixed by restoring the sort. (reference)
+
+1. **Why is mean speed total distance ÷ total time, not the average of segment speeds?**
+   - Segments last different amounts of time; a simple average over-weights short, fast segments. Total ÷
+     total is the true average over the whole trip.
+2. **Why drop exact duplicates with a warning, but raise on same time / different place?**
+   - A duplicate is harmless repetition, so dropping it keeps the answer correct (the warning keeps it
+     visible). A clash means infinite speed; no fix is safe, so the user must decide.
+3. **Why does a single point give `nan` speeds instead of 0?**
+   - Speed needs movement over time; with one point it's undefined. 0 would falsely claim "stood still".
+4. **Why are coordinates validated before sorting?**
+   - So an error message names the row's position in the user's original table, not in the sorted copy.
+5. **Explain this line:** `segment_m = geodesic_distance(lat[:-1], lon[:-1], lat[1:], lon[1:])`
+   - `[:-1]` = every point but the last (segment starts); `[1:]` = every point but the first (segment ends).
+     Paired up, they give all n−1 consecutive legs in one vectorized call.
+
+---
+
+## 2026-12-17 · Step 7: `initial_bearing`
+
+**What was built:** at the user's request, Claude wrote `initial_bearing` in the chat instead of the user
+(D-28, changing Q21). It reuses `geodesic_distance`'s validation helper and `Geod.inv` call, keeps the
+forward azimuth, maps it to 0–360 with `% 360` (guarding the 360.0 rounding case), and returns `nan` for
+identical points. Claude wrote 14 tests in `tests/test_bearing.py`, including GeographicLib's reference
+azimuths and 2,000 seeded random pairs. 120 tests pass. With this, all six functions are built.
+
+**Found while building:** 16 nearly antipodal reference rows disagreed by up to 0.00004° (TROUBLESHOOTING
+E-012), because the bearing is ill-conditioned there. The test now checks the physical meaning instead:
+following our bearing reaches the reference end point within 1 mm (it's within 6 nm). Also E-005 again
+(line too long, fixed by `ruff format`).
+
+**Study:** [`WALKTHROUGH.md` → Step 7](WALKTHROUGH.md#step-7--initial_bearing)
+
+### Hands-on: Step 7
+
+**A. Add 3 tests** to `tests/test_bearing.py`, one per sentence:
+
+1. From Seattle (47.6, -122.3) to a point due north (48.6, -122.3), the bearing is 0.
+2. The bearing from (0, 0) to (-1, -1) is between 180 and 270 (southwest).
+3. Two start points and two end points give an array of 2 bearings.
+
+**B. Run** `uv run python -m pytest` (expect `123 passed`) and `uv run ruff check .`, then commit and push.
+
+**C. Find the bug** Claude plants after that.
+
+> *Notes (2026-12-17):* At the user's request, Claude did A–C in the chat with the output shown. 123 tests
+> pass. Planted bug: the `% 360` line removed, so PyProj's raw -180..180 azimuths leaked out (west = -90,
+> Seattle → Portland = -173.4 instead of 186.6). 4 tests failed, including the user's southwest test.
+> The reference-data tests did **not** fail: `angle_gap` treats -90 and 270 as the same angle, which is
+> right for comparing directions but blind to the output *range*. Lesson: the range test
+> (`test_result_is_always_from_0_up_to_360`) guards the contract separately. Fixed by restoring `% 360`. (reference)
+
+1. **Why does `initial_bearing` return `nan` for identical points instead of 0?**
+   - 0 means "north", a real direction. Identical points have no direction, and `nan` says so (D-07).
+2. **Why "initial" bearing?**
+   - On an ellipsoid the shortest path curves relative to compass directions, so the heading changes along
+     the way. The function gives the direction at the start only.
+3. **What does `% 360` do to PyProj's -180..180 azimuth, and what's the rounding trap?**
+   - It maps negatives to the compass range (-90 → 270). A tiny negative like -1e-15 rounds to 360.0, which
+     must become 0.
+4. **Why did the reference test fail for nearly antipodal points, and how was it fixed?**
+   - Near the antipode many directions reach the same place, so the bearing is extremely sensitive to input
+     rounding. The fix tests the meaning: travelling our bearing for the reference distance arrives at the
+     reference point within 1 mm.
+5. **Explain this line:** `bearing = np.where(np.asarray(distance_m) == 0, np.nan, bearing)`
+   - Element by element: where the distance is 0 (identical points) put `nan`, elsewhere keep the bearing.
+     Vectorized, so it works for one value or millions.
+
+---
+
+## 2026-12-17 · Step 8: CI on GitHub Actions
+
+**What was built:** `.github/workflows/ci.yml` runs on every push, pull request, or manual click. A `lint` job
+runs `ruff check` and `ruff format --check`; a `test` job runs pytest on Python 3.11, 3.12, 3.13 and 3.14 in
+parallel (a matrix), installing exact versions with `uv sync --locked`. Read-only permissions, concurrency
+cancelling and caching are set. Checked first with `actionlint` and by running the tests locally on 3.11
+and 3.14. A CI badge was added to the README.
+
+**Found while building:** the first CI run **failed**: all 4 test jobs hit `FileNotFoundError` for
+`tests/data/geodtest_subset.csv`. `.gitignore`'s `data/` rule had hidden it since step 4, so it existed only
+locally (TROUBLESHOOTING E-013). Fixed with a `!tests/data/` exception, checked on a fresh clone, and the
+second run was all green (5 jobs, ~10 s each). Also N-004 (a harmless uv version warning).
+
+**Study:** [`WALKTHROUGH.md` → Step 8](WALKTHROUGH.md#step-8--ci-on-github-actions)
+
+### Hands-on: Step 8
+
+**A. See CI work:** open the repo's **Actions** tab on GitHub, open the latest "CI" run, and find the 5 green
+jobs. Then click **Run workflow** (choose branch `main-qzsxwy`) to start one by hand.
+
+**B. Find the bug** Claude plants: a commit that turns CI red. Read the failing job's log to find it.
+
+> *Notes (2026-12-17):* The user opened the Actions page and read the run history (#1 red, #2–#3 green).
+> "Run workflow" isn't shown yet: GitHub only offers it for workflows on the default branch (`main`).
+> Planted bug (run #4, commit "refactor: use modern type alias syntax"): `type FloatOrArray = ...` in
+> `_types.py`. The user asked for the answer. **Lint ❌ and Python 3.11 ❌, while 3.12–3.14 ✅.** The `type`
+> statement only exists from Python 3.12, but `pyproject.toml` promises 3.11+. The 3.11 log:
+> `SyntaxError: invalid syntax` at `_types.py` line 15; ruff: `Cannot use type alias statement on Python 3.11
+> (syntax was added in Python 3.12)`, because `target-version = "py311"`. Lesson: testing only on your own
+> Python (3.13) would have shipped a package that crashes on import for 3.11 users; the matrix caught it.
+> Fixed by restoring `FloatOrArray: TypeAlias = ...`.
+
+### Quiz: Step 8 (reference)
+
+1. **What is CI, and why run it on every push?**
+   - Continuous integration: automatic lint and tests on a clean machine for every change, so breakage is
+     caught within minutes and never reaches users or the main branch unnoticed.
+2. **What does the matrix give us?**
+   - One job definition run on each supported Python version in parallel, proving the `requires-python`
+     claim (3.11+) instead of assuming it.
+3. **Why did CI fail when local tests passed?**
+   - CI starts from a fresh clone. The reference CSV was ignored by `.gitignore`, so it existed only locally.
+4. **Why `uv sync --locked` instead of `uv sync`?**
+   - It installs exactly what `uv.lock` records and fails if the lock is stale, so CI tests the same versions
+     as local development.
+5. **Explain this line:** `permissions: contents: read`
+   - The workflow's token can only read the repo. CI doesn't need to write, so least privilege limits damage
+     if a step or a third-party action misbehaves.
+
+---
+
+## 2026-12-17 · Step 9: Seattle example notebook
+
+**What was built:** `scripts/download_sample.py` fetches the city's 94 neighborhoods (1.7 MB, kept out of git);
+`examples/seattle_demo.ipynb` uses all six functions: UTM 10N pick, areas via `to_crs` (216.4 km² vs the
+city's official 216.6 km², at most 0.07% apart per neighborhood), centroids through `validate_coords`,
+distances and bearings from Broadway (Broadway → Pike-Market: 2,335 m, heading SW), a shuffled and
+duplicated walk along Pine St through `trajectory_stats` (1.7 km, 20 min, 5.0 km/h, identical to the clean
+track), and a map in UTM meters. Run headless with nbconvert; committed with outputs; the map is also in the
+README. A `notebook` dependency group holds Jupyter, matplotlib and nbconvert.
+
+**Found while building:** the data host was blocked in the cloud session (TROUBLESHOOTING E-014; fixed with a
+"pyography" environment the user approved). In the first run, Claude's own note wrongly said the total
+included water (it matches Seattle's ~217 km² land area), the timestamps showed nanoseconds, and the walk
+line covered the Pike-Market label; all fixed. Ruff flagged 7 long lines and unsorted imports in the
+notebook (E-005 again; fixed by `ruff format` plus one rewrite).
+
+**Study:** [`WALKTHROUGH.md` → Step 9](WALKTHROUGH.md#step-9--seattle-example-notebook)
+
+### Hands-on: Step 9
+
+**A. Run it yourself** on your computer: `uv sync --group notebook`, then
+`uv run python scripts/download_sample.py`, then open `examples/seattle_demo.ipynb` in VS Code and **Run All**.
+
+**B. Find the bug** Claude plants in the notebook.
+
+> *Notes (2026-12-17):* **A:** the user cloned the repo on a Mac and installed uv and the `code` command.
+> `pytest` failed with `ModuleNotFoundError: No module named 'pyography'`: the project was in iCloud-synced
+> Documents, the `pyography.pth` link file carried the macOS `hidden` flag, and Python 3.13 skips hidden
+> `.pth` files (TROUBLESHOOTING E-015, a real finding). The user chose to skip the local run for now; the
+> notebook already runs cleanly in the cloud with `nbconvert --execute`, and CI covers the code.
+> **B (in chat):** planted `validate_coords(centroids.x, centroids.y)`, lat/lon swapped, in a scratch copy.
+> The notebook stopped immediately with `ValueError: lat at index 0 is -122.385, outside the valid range -90
+> to 90`. Lesson: x = longitude, y = latitude; and because every function validates first, the swap fails
+> **loudly at the first cell that uses it** instead of producing a map of the wrong place.
+
+### Quiz: Step 9 (reference)
+
+1. **Why commit the download script but not the data?**
+   - The data is public and reproducible with one command; committing it bloats the repo and can go stale.
+     Only tiny files the tests need are committed (`tests/data/`).
+2. **How does the notebook prove the areas are right without trusting pyography?**
+   - It compares them with the city's own areas, measured in a different projection (State Plane, ft²).
+     Agreement within 0.07% is independent evidence.
+3. **Why compute centroids in UTM and not in EPSG:4326?**
+   - Degrees of longitude and latitude have different lengths, so a centroid in degrees is distorted. In
+     meters it's correct; then it's converted back to lat/lon.
+4. **Why run the notebook with `nbconvert --execute` instead of clicking through it?**
+   - It runs every cell in order in a fresh kernel, proving the notebook works from a clean start.
+5. **Explain this line:** `hoods["city_area_km2"] = hoods["Shape__Area"] * SQ_FT_TO_M2 / 1e6`
+   - Converts the city's areas from square feet to square meters (× 0.3048²) and then to km² (÷ 1,000,000),
+     for the whole column at once.
+
+---
+
+## 2026-12-17 · Step 10: Docs website
+
+**What was built:** `mkdocs.yml` plus five pages (home, user guide, Seattle example, API reference, and the
+existing project notes). The API reference is generated from docstrings with mkdocstrings. GitHub-style
+anchors and `validation: anchors: warn` make `mkdocs build --strict` fail on any broken link.
+`.github/workflows/docs.yml` builds on every push and publishes to GitHub Pages from `main` only (D-30).
+README: docs badge, site link, and a `mkdocs serve` line. Checked with screenshots of the built site.
+
+**Found while building:** (1) all six `Returns:` sections rendered as two rows because continuation lines
+weren't indented, a real docstring bug only the site revealed; fixed in 4 files. (2) The home page's code
+example was cut off on the right; comments shortened. (3) Links to headings didn't resolve because mkdocs
+and GitHub make anchors differently; switched to GitHub-style slugs. (4) Material for MkDocs announced its end
+of life (May 2027); kept as planned and recorded as D-29. (5) `ruff format` reformatted the docs' code
+examples (E-006 again).
+
+**Study:** [`WALKTHROUGH.md` → Step 10](WALKTHROUGH.md#step-10--docs-website)
+
+### Hands-on: Step 10
+
+**A. Publish:** merge `main-qzsxwy` into `main` (a pull request), turn on GitHub Pages (Settings → Pages →
+Source: **GitHub Actions**), and open <https://faltunuw.github.io/pyography/>.
+
+**B. Find the bug** Claude plants in the docs.
+
+> *Notes:*
+
+### Quiz: Step 10 (reference)
+
+1. **Why generate the API reference from docstrings instead of writing it by hand?**
+   - One source of truth: the docs change when the code's docstrings change, so they can't drift out of date.
+2. **What did building the site reveal that tests and ruff couldn't?**
+   - Unindented continuation lines in `Returns:` sections, which a docstring parser reads as extra return
+     values. Valid Python, wrong documentation.
+3. **What does `--strict` add, and why use it in CI?**
+   - It fails the build on any warning, including broken links and anchors, so a broken site is never
+     published.
+4. **Why build on every branch but deploy only from `main`?**
+   - Every change is checked early, but the public site only reflects merged, reviewed work.
+5. **Explain this line:** `id-token: write`
+   - It lets the deploy job request a short-lived OIDC token proving it's this repo's workflow, so GitHub Pages
+     accepts the upload without any stored password.
 
 ---
 

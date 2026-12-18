@@ -97,3 +97,23 @@ def test_error_message_points_to_the_first_bad_value() -> None:
 def test_mismatched_shapes_raise_value_error() -> None:
     with pytest.raises(ValueError, match=r"lat has shape \(3,\) and lon has shape \(2,\)"):
         validate_coords([1.0, 2.0, 3.0], [1.0, 2.0])
+
+
+# ---------------------------------------------------------------- edge cases
+
+
+def test_latitude_just_above_90_raises_value_error() -> None:
+    with pytest.raises(ValueError, match="outside the valid range -90 to 90"):
+        validate_coords(90.0001, 0.0)
+
+
+def test_longitude_above_180_raises_value_error() -> None:
+    with pytest.raises(ValueError, match="outside the valid range -180 to 180"):
+        validate_coords(0.0, 180.5)
+
+
+def test_single_latitude_is_repeated_to_match_longitudes() -> None:
+    lat, lon = validate_coords(47.6, [-122.3, -122.4, -122.5])
+    assert lat.shape == (3,)
+    assert lon.shape == (3,)
+    np.testing.assert_array_equal(lat, [47.6, 47.6, 47.6])

@@ -1,0 +1,67 @@
+# mkdocs.yml: settings for the documentation website (built in step 10).
+# Docs: https://www.mkdocs.org/user-guide/configuration/ · https://squidfunk.github.io/mkdocs-material/
+site_name: pyography
+site_description: Small, well-tested helpers for coordinates, CRS, geodesic distance and GPS trajectories.
+site_url: https://faltunuw.github.io/pyography/
+repo_url: https://github.com/faltunUW/pyography
+repo_name: faltunUW/pyography
+edit_uri: edit/main/docs/
+copyright: MIT License · Developed with AI pair-programming (Claude Code)
+
+theme:
+  name: material
+  features:
+    - navigation.sections   # group pages in the sidebar
+    - navigation.top        # "back to top" button
+    - content.code.copy     # copy button on code blocks
+    - search.highlight
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      toggle: {icon: material/weather-night, name: Dark mode}
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      toggle: {icon: material/weather-sunny, name: Light mode}
+
+nav:
+  - Home: index.md
+  - User guide: guide.md
+  - "Example: Seattle": example.md
+  - API reference: api.md
+  - Project notes:
+      - Decisions: DECISIONS.md
+      - Walkthrough: WALKTHROUGH.md
+      - Troubleshooting: TROUBLESHOOTING.md
+      - Build journal: JOURNAL.md
+      - Plan: PLAN.md
+
+# Report any broken link or anchor as a warning, so `mkdocs build --strict` fails on it.
+validation:
+  anchors: warn
+
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [src]   # where to find the pyography package
+          options:
+            docstring_style: google
+            show_source: true
+            show_root_heading: true
+            show_signature_annotations: true
+            separate_signature: true
+            members_order: source
+
+markdown_extensions:
+  - admonition            # note/warning boxes
+  - tables
+  - toc:
+      permalink: true
+      # GitHub-style heading anchors, so links like WALKTHROUGH.md#step-4--... work on GitHub and here.
+      slugify: !!python/object/apply:pymdownx.slugs.slugify {kwds: {case: lower}}
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - pymdownx.inlinehilite

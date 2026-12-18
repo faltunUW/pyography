@@ -342,3 +342,483 @@ traceback then shows both, with "The above exception was the direct cause of…"
 - **`pytest.raises(TypeError, match="lat is None")`** checks the error *type* **and** its *message*.
   `match` is a regular expression, so characters like `(` must be escaped as `\(`.
 - **`np.testing.assert_array_equal`** compares whole arrays and prints the differing positions on failure.
+
+---
+
+## Step 4 · `geodesic_distance` + `utm_crs_for`
+
+**Goal:** the first two functions that do real geography. Both start by calling `validate_coords`, so they
+never repeat input checks.
+
+### The flow
+
+```text
+geodesic_distance(lat1, lon1, lat2, lon2)          utm_crs_for(lat, lon)
+ ├─ _validate_two_points(...)                       ├─ validate_coords(lat, lon)
+ │   ├─ validate_coords(lat1, lon1)                 ├─ array? → TypeError (one point only)
+ │   ├─ validate_coords(lat2, lon2)                 ├─ lat outside -80..84? → ValueError
+ │   └─ np.broadcast_arrays(all four)               ├─ _utm_zone(lat, lon) → 1..60
+ ├─ _WGS84.inv(lon1, lat1, lon2, lat2)  ← lon first!└─ 32600 + zone (north) / 32700 + zone (south)
+ └─ _float_or_array(distance)
+```
+
+### Concept 1: why an ellipsoid, not a sphere
+
+The Earth is slightly squashed: about 21 km wider at the equator than pole to pole. **WGS84** is the
+ellipsoid GPS uses. The popular *haversine* formula assumes a sphere and can be off by up to ~0.5%
+(5 km per 1,000 km). `pyproj.Geod` uses Karney's algorithm, accurate to a few nanometers.
+Docs: <https://pyproj4.github.io/pyproj/stable/api/geod.html>
+
+### Concept 2: the one place lat/lon order flips
+
+```python
+_, _, distance_m = _WGS84.inv(lon1_a, lat1_a, lon2_a, lat2_a)
+```
+
+PyProj's `Geod.inv` takes **longitude first** (x, y order). pyography always takes **lat first** (D-03).
+Keeping the swap in one line, with a comment, is exactly how mixed-up coordinates are prevented.
+`inv` ("inverse problem": two points → distance) returns three things: the forward azimuth, the back
+azimuth and the distance. `_` is Python's name for "a value I don't need".
+
+### Concept 3: the antimeridian
+
+179.9° and -179.9° are 0.2° apart across the date line. Naive code subtracts (179.9 − (−179.9) = 359.8°)
+and goes the long way round. A real geodesic solver doesn't, and the test
+`test_crossing_the_antimeridian_takes_the_short_way` proves it (about 22 km, not 40,000 km).
+
+### Concept 4: UTM zones
+
+UTM cuts the Earth into **60 strips, each 6° wide**, numbered eastward from -180°. Each strip has its own
+flat map in meters with little distortion. That's why you project to UTM before measuring areas or buffers.
+
+```python
+zone = min(math.floor((lon + 180) / 6) + 1, 60)
+```
+
+- `lon + 180` shifts -180..180 to 0..360; `/ 6` counts strips; `+ 1` because zones start at 1.
+- `math.floor` rounds *down*, so a point exactly on an edge belongs to the zone to the east.
+- `min(..., 60)`: lon = 180 would give 61, which doesn't exist.
+
+Two historical exceptions widen zones so a country isn't split awkwardly: **southwest Norway** (zone 32)
+and **Svalbard** (zones 31, 33, 35, 37). EPSG codes are `326xx` north and `327xx` south.
+Why a formula and not PyProj's database search: see DECISIONS D-26.
+
+### Concept 5: testing against reference data
+
+`tests/data/geodtest_subset.csv` holds 100 geodesics published by GeographicLib's author (D-27).
+`pd.read_csv(..., comment="#")` skips the header notes, and
+
+```python
+np.testing.assert_allclose(got, ref["s12"], rtol=0, atol=0.001)
+```
+
+checks all 100 distances at once to within 1 mm. `atol` = absolute tolerance (meters here), `rtol` =
+relative tolerance (a fraction), set to 0 so only the 1 mm rule applies. `pytest.approx` does the same job
+for single values.
+
+---
+
+## Step 5 · `to_crs`
+
+**Goal:** move map data from one coordinate system to another, e.g. from lat/lon degrees (EPSG:4326) to
+UTM meters (EPSG:32610), so lengths and areas can be measured. Same type in, same type out.
+
+### The flow
+
+```text
+to_crs(geoms, dst, src=None)
+ ├─ CRS.from_user_input(dst / src)     "EPSG:32610", 32610 or a CRS object → CRS (bad → CRSError)
+ ├─ GeoDataFrame / GeoSeries?  → _reproject_geopandas
+ │    ├─ no .crs and no src         → ValueError
+ │    ├─ no .crs but src given      → set_crs(src)  (a copy)
+ │    ├─ src disagrees with .crs    → ValueError
+ │    └─ geoms.to_crs(dst)          (GeoPandas does the work, returns a new object)
+ ├─ Shapely geometry?          → _reproject_geometry
+ │    ├─ no src                     → ValueError (a bare geometry has no CRS)
+ │    └─ Transformer(always_xy=True) + shapely.transform
+ └─ anything else              → TypeError
+```
+
+### Concept 1: what a CRS is
+
+A **coordinate reference system** says what the numbers in a coordinate *mean*. `(-122.33, 47.61)` in
+EPSG:4326 is degrees on the WGS84 ellipsoid. `(550200, 5272749)` in EPSG:32610 is meters east and north
+in UTM zone 10N. Same place, different numbers. Mixing two CRSs without converting is the most common
+GIS error: the data lands in the ocean, or distances come out in degrees.
+
+### Concept 2: `always_xy=True` and the axis-order trap
+
+The official EPSG:4326 definition lists **latitude first**. Shapely geometries store **x first**, and by
+GIS convention x = longitude. PyProj follows the official order unless told otherwise:
+
+```python
+Transformer.from_crs(src, dst, always_xy=True)
+```
+
+`always_xy=True` means "x is longitude, y is latitude, whatever the CRS definition says". Without it,
+Seattle's x = -122 would be read as a latitude, which is impossible, and the result would be `inf`.
+The test `test_x_is_always_longitude_even_for_epsg_4326` guards this.
+Docs: <https://pyproj4.github.io/pyproj/stable/gotchas.html#axis-order-changes-in-proj-6>
+
+### Concept 3: never guess a missing CRS
+
+If a GeoDataFrame has no CRS and no `src` is given, `to_crs` **refuses** instead of assuming EPSG:4326.
+A guess that's wrong produces believable but wrong coordinates, with no error. Refusing loudly is the
+same idea as D-24 (fail loudly, never silently).
+
+### Concept 4: don't modify the caller's data
+
+`set_crs` and `to_crs` in GeoPandas return **new** objects by default. `test_input_is_not_modified`
+proves the original keeps its CRS and coordinates. Functions that change their inputs cause bugs far from
+where they happen.
+
+### Concept 5: `shapely.transform` and a `lambda`
+
+```python
+shapely.transform(geom, lambda xy: _transform_xy(transformer, xy))
+```
+
+`shapely.transform` collects every coordinate of a geometry (a point, a line, a polygon with holes) into
+one `(N, 2)` array, passes it to your function, and rebuilds the same shape with the new coordinates.
+`lambda xy: ...` is a tiny unnamed function: here it just forwards the array along with the transformer.
+
+### Concept 6: pytest fixtures
+
+```python
+@pytest.fixture
+def seattle_gdf() -> gpd.GeoDataFrame: ...
+
+
+def test_input_is_not_modified(seattle_gdf: gpd.GeoDataFrame) -> None: ...
+```
+
+A **fixture** builds test data. pytest sees the argument name `seattle_gdf`, calls the fixture and passes
+in the result, a **fresh copy for every test**, so one test can't spoil another's data.
+
+---
+
+## Step 6 · `trajectory_stats`
+
+**Goal:** turn a raw GPS track (a table of time, lat, lon) into a summary: total distance, duration, mean and
+max speed. Real GPS logs are messy, so the cleaning rules (D-06) matter as much as the math.
+
+### The flow
+
+```text
+trajectory_stats(df, lat_col="lat", lon_col="lon", time_col="time")
+ ├─ _check_input
+ │    ├─ not a DataFrame / empty / missing column     → TypeError / ValueError
+ │    ├─ validate_coords(lat column, lon column)        NaN, out of range → ValueError (original row)
+ │    ├─ time column not datetime                      → TypeError
+ │    └─ a time is NaT                                 → ValueError
+ ├─ _clean
+ │    ├─ Rule 1: sort by time (stable)
+ │    ├─ Rule 2: drop exact duplicates                 → UserWarning "Dropped N ..."
+ │    └─ Rule 3: same time, different place            → ValueError
+ ├─ 1 point left?                                      → 0 m, 0 s, nan, nan
+ └─ segments: geodesic_distance between neighbors, time gaps in seconds → sums, ratios, max
+```
+
+### Concept 1: segments, with slicing
+
+```python
+segment_m = geodesic_distance(lat[:-1], lon[:-1], lat[1:], lon[1:])
+```
+
+For points A, B, C: `lat[:-1]` is `[A, B]` (all but the last) and `lat[1:]` is `[B, C]` (all but the first).
+Pairing them gives the legs A→B and B→C in **one vectorized call**, with no loop. `n` points make `n - 1`
+segments. The time gaps come from `track[time].diff()`, whose first value is `NaT` (nothing before it),
+hence the `[1:]`.
+
+### Concept 2: mean speed is NOT the average of segment speeds
+
+`mean_speed = total distance / total time`. Averaging segment speeds gives the wrong answer when segments
+take different times: 10 minutes at 1 m/s plus 1 minute at 10 m/s averages to 5.5 m/s, but the real
+mean is 1,500 m / 660 s ≈ 2.3 m/s (D-23).
+
+### Concept 3: why each cleaning rule exists
+
+| Rule | Real-world cause | Why this response |
+|---|---|---|
+| Sort by time | logs merged from files, uploads out of order | order doesn't change the truth, so fix it silently |
+| Drop exact duplicates, **warn** | a logger writing the same fix twice | harmless to drop, but the user should know data was removed |
+| Same time, different place → **error** | clock bugs, two devices mixed together | 0 seconds between places = infinite speed; no safe fix exists |
+| Missing time or coordinates → **error** | signal loss | guessing values would invent movement |
+
+### Concept 4: warnings vs errors
+
+`warnings.warn(..., UserWarning, stacklevel=3)` reports a problem **without stopping**. An exception stops
+the program. Use a warning when the function can still give a correct answer. `stacklevel=3` makes the
+warning point to the user's line of code instead of the helper inside pyography. In tests,
+`pytest.warns(UserWarning, match=...)` checks that it fired.
+
+### Concept 5: `nan` for a single point
+
+One point has no movement in time, so speed is **undefined**, not zero. `0.0` would claim "stood still",
+which is a different statement. `nan` ("not a number") means "no answer exists", and `math.isnan` tests
+for it (`nan == nan` is `False`).
+
+### Concept 6: `kind="stable"` sorting
+
+A stable sort keeps rows with equal times in their original order. That makes the result repeatable, which
+matters when Rule 3 reports *which* rows clash.
+
+---
+
+## Step 7 · `initial_bearing`
+
+**Goal:** the compass direction to set off in, from point 1 toward point 2: 0 = north, 90 = east,
+180 = south, 270 = west. Identical points have no direction, so they give `nan` (D-07).
+
+### The flow
+
+```text
+initial_bearing(lat1, lon1, lat2, lon2)
+ ├─ _validate_two_points(...)              same helper as geodesic_distance
+ ├─ _WGS84.inv(lon1, lat1, lon2, lat2)     lon first! → forward azimuth, back azimuth, distance
+ ├─ forward_az % 360                       -180..180 → 0..360
+ ├─ 360.0 → 0.0                            rounding guard
+ ├─ distance == 0 → nan                    identical points
+ └─ _float_or_array(...)
+```
+
+### Concept 1: reusing what's built
+
+`geodesic_distance` already validated, broadcast and called `Geod.inv`. `initial_bearing` reuses the same
+helper and the **same call**, keeping a different return value: the forward azimuth instead of the
+distance. Small shared helpers mean one fix covers both functions.
+
+### Concept 2: from PyProj's range to a compass
+
+PyProj returns azimuths from -180 to 180 (west is negative). A compass reads 0 to 360. Python's `%` always
+returns a result with the sign of the divisor, so `-90 % 360 == 270` and `90 % 360 == 90`.
+
+One trap: `-1e-15 % 360` is mathematically 359.999999999999999, which a float rounds to exactly `360.0`.
+360° is north, which is 0°, so `np.where(bearing >= 360, 0.0, bearing)` fixes it. The test
+`test_result_is_always_from_0_up_to_360` checks 2,000 random pairs.
+
+### Concept 3: `np.where`, a vectorized if/else
+
+```python
+bearing = np.where(np.asarray(distance_m) == 0, np.nan, bearing)
+```
+
+`np.where(condition, if_true, if_false)` picks element by element: `nan` wherever the distance is 0, the
+bearing everywhere else. It works for one value or a million, with no loop.
+
+### Concept 4: bearings on an ellipsoid change along the way
+
+Heading "due east" from Seattle along 47.6°N, the shortest path starts at **89.9°**, slightly north of east,
+because the shortest route between two points on the same latitude bows toward the pole. That's why it's
+called the *initial* bearing: the direction changes as you travel. On a flat map it would be exactly 90°.
+
+### Concept 5: ill-conditioned problems (E-012)
+
+For points on nearly opposite sides of the Earth, many directions lead to almost the same place, so a tiny
+input change swings the bearing. The reference test therefore checks exact angles only below 19,900 km,
+and a second test checks the **physical meaning** on every row: travel in our direction for the reference
+distance (`Geod.fwd`, the "direct problem") and you must arrive within 1 mm of point 2.
+
+### Concept 6: seeded random tests
+
+```python
+rng = np.random.default_rng(seed=7)
+```
+
+Random inputs explore cases nobody thought to write by hand. A fixed **seed** makes the "random" numbers
+the same on every run, so a failure can be reproduced.
+
+---
+
+## Step 8 · CI on GitHub Actions
+
+**Goal:** every push is checked automatically on GitHub's machines (lint + all tests on Python 3.11–3.14),
+so a mistake shows up as a red ❌ within a minute instead of on a user's computer.
+
+### The file: `.github/workflows/ci.yml`
+
+GitHub runs any YAML file in `.github/workflows/`. YAML is an indentation-based settings format:
+`key: value`, and `- item` for lists.
+
+```text
+CI (on: push, pull_request, manual button)
+ ├─ job "lint"                           1 machine
+ │    checkout → setup uv → uv sync --locked → ruff check → ruff format --check
+ └─ job "test"   × 4 (matrix)            4 machines, in parallel
+      Python 3.11 │ 3.12 │ 3.13 │ 3.14
+      checkout → setup uv + Python → uv sync --locked → pytest
+```
+
+### Concept 1: the key words
+
+| Key | Meaning |
+|---|---|
+| `on:` | which events start the workflow: `push`, `pull_request`, `workflow_dispatch` (a manual "Run workflow" button) |
+| `jobs:` | independent tasks; each gets its **own fresh virtual machine** (`runs-on: ubuntu-latest`) |
+| `steps:` | commands run in order on that machine; one failure stops the job |
+| `uses:` | run a ready-made **action** from another repo: `actions/checkout` copies our code in, `astral-sh/setup-uv` installs uv |
+| `run:` | run a shell command, exactly as you type it locally |
+| `@v7` | the action's major version: pinned, so an upstream breaking change can't surprise us |
+
+### Concept 2: the matrix
+
+```yaml
+strategy:
+  fail-fast: false
+  matrix:
+    python-version: ["3.11", "3.12", "3.13", "3.14"]
+```
+
+One job definition becomes **4 jobs**, one per version, run in parallel. `${{ matrix.python-version }}`
+inserts each value. `fail-fast: false` lets all four finish even if one fails, so you see whether a
+problem is version-specific.
+
+### Concept 3: `uv sync --locked`
+
+Installs the **exact** versions in `uv.lock`, and fails if the lock file is out of date with
+`pyproject.toml`. CI then tests precisely what you tested locally, not "whatever is newest today".
+
+### Concept 4: security and speed settings
+
+- `permissions: contents: read` gives the workflow read-only access. CI never needs to change the repo,
+  so it shouldn't be able to (principle of least privilege).
+- `concurrency: ... cancel-in-progress: true` cancels a run when a newer commit arrives on the same branch.
+- `enable-cache: true` reuses downloaded packages between runs.
+
+### Concept 5: why CI caught what local testing couldn't (E-013)
+
+Your machine has files that were never committed. CI starts from an **empty machine** and a **fresh copy of
+the repo**, exactly what a collaborator or user gets. On its first run it found that `.gitignore` had been
+hiding `tests/data/`, so the reference data only existed locally. Locally all 123 tests passed; in CI they
+couldn't find the file.
+
+### Concept 6: the status badge
+
+`![CI](.../actions/workflows/ci.yml/badge.svg)` at the top of the README shows the latest result on the
+default branch (`main`): green "passing" or red "failing". Recruiters read it as "this project is tested".
+
+Docs: <https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions> ·
+<https://docs.astral.sh/uv/guides/integration/github/>
+
+---
+
+## Step 9 · Seattle example notebook
+
+**Goal:** show all six functions working on real data, in a notebook that GitHub renders with its outputs,
+so a reader sees the results without installing anything.
+
+### The files
+
+| File | Role |
+|---|---|
+| `scripts/download_sample.py` | downloads the city's GeoJSON (~2 MB) into `data/`, checks it before saving |
+| `examples/seattle_demo.ipynb` | the notebook, committed **with outputs** so GitHub shows tables and the map |
+| `docs/images/seattle_map.png` | the map, copied out for the README |
+| `pyproject.toml` → `notebook` group | Jupyter kernel, matplotlib, nbconvert: only for running the notebook |
+
+### Concept 1: data stays out of git
+
+The data is public and downloadable, so the repo stores the **script**, not the file (plan §4). `data/` is
+in `.gitignore`. Anyone can reproduce it with one command, and the repo stays small. Compare `tests/data/`
+(E-013): tiny files the tests *need* are committed.
+
+### Concept 2: an independent check on real data
+
+The city's `Shape__Area` column was measured in **Washington State Plane North, in US survey feet²**: a
+different projection and different units. Converting it (`× 0.3048²`) and comparing it with our UTM areas
+gives a check that doesn't depend on our code: the largest difference over 94 neighborhoods is **0.07%**.
+Meanwhile, the area computed in raw degrees (0.0259 "degrees²") is meaningless, which is the whole CRS lesson
+in one line.
+
+### Concept 3: centroids in a projected CRS
+
+A centroid computed in degrees is slightly off, because degrees of longitude and latitude have different
+lengths. So: project to UTM → `.centroid` → back to EPSG:4326 with `to_crs` → `validate_coords`.
+
+### Concept 4: vectorized one-to-many measurements
+
+```python
+geodesic_distance(broadway.lat, broadway.lon, hoods["lat"], hoods["lon"])
+```
+
+One start point and 94 end points: broadcasting (step 3) pairs them in **one call**.
+
+### Concept 5: simulating messy data on purpose
+
+The walk is built clean, then shuffled and given a duplicate row. Running `trajectory_stats` on the messy
+version and `assert`-ing it equals the clean result proves the cleaning rules on realistic input.
+`np.random.default_rng(seed=17)` keeps the shuffle identical on every run.
+
+### Concept 6: running a notebook from the command line
+
+```bash
+uv run jupyter nbconvert --to notebook --execute --inplace examples/seattle_demo.ipynb
+```
+
+Runs every cell top to bottom in a fresh kernel and saves the outputs. It's the proof that the notebook works
+from a clean start, not only in the order someone happened to click cells. Ruff also lints notebooks.
+
+---
+
+## Step 10 · Docs website
+
+**Goal:** a public documentation site whose API pages are generated from the docstrings, so the docs can't
+drift away from the code, rebuilt and checked on every push and published to GitHub Pages from `main`.
+
+### The files
+
+| File | Role |
+|---|---|
+| `mkdocs.yml` | site settings: theme, menu (`nav`), plugins, Markdown extensions |
+| `docs/index.md`, `guide.md`, `example.md` | hand-written pages: home, user guide, Seattle example |
+| `docs/api.md` | four lines of `::: pyography.<name>` each; mkdocstrings fills in the rest |
+| `docs/DECISIONS.md` … `PLAN.md` | the existing project notes, published as-is under "Project notes" |
+| `.github/workflows/docs.yml` | build on every push; publish from `main` |
+| `pyproject.toml` → `docs` group | mkdocs-material, mkdocstrings |
+
+### Concept 1: docs generated from docstrings
+
+```markdown
+::: pyography.geodesic_distance
+```
+
+mkdocstrings imports nothing; it **reads the source code** (with the `griffe` library), finds the function,
+and renders its signature, type hints and Google-style docstring as a page section with tables for
+parameters, returns and raises. Change the docstring and the site changes on the next build.
+
+### Concept 2: the website found a docstring bug
+
+Google style needs **continuation lines indented** inside `Returns:`. Ours weren't, so every function's
+return value showed up as **two** rows. Python and ruff were fine with it; only a tool that *parses*
+docstrings noticed. Fixed by indenting 6 lines across 4 files, then checked by counting the table rows.
+
+### Concept 3: `mkdocs build --strict`
+
+Strict mode turns every warning into a build failure: a page missing from the menu, a broken link, or (with
+`validation: anchors: warn`) a link to a heading that doesn't exist. In CI, that means a broken link can't be
+published.
+
+### Concept 4: heading anchors (slugs)
+
+A link like `WALKTHROUGH.md#step-4--geodesic_distance--utm_crs_for` points at a heading by its **slug**: the
+heading lowercased, with punctuation removed and spaces turned into `-`. GitHub and mkdocs make slugs
+slightly differently, so `pymdownx.slugs.slugify` is set to match GitHub. One link format works in both.
+
+### Concept 5: the two-job publish workflow
+
+```text
+build  (every push)  → uv sync --group docs → mkdocs build --strict → [main only] upload site/
+deploy (main only)   → deploy-pages → https://faltunuw.github.io/pyography/
+```
+
+The deploy job alone gets `pages: write` and `id-token: write`; `id-token` lets GitHub Pages verify, with
+a short-lived OIDC token instead of a stored password, that the upload really came from this repo's
+workflow. Step 11's PyPI trusted publishing uses the same idea.
+
+### Concept 6: previewing locally
+
+```bash
+uv run --group docs mkdocs serve
+```
+
+Starts a local web server at <http://127.0.0.1:8000> that rebuilds the site every time a file is saved.
