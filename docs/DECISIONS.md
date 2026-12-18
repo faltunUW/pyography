@@ -216,3 +216,11 @@ Questions Q17–Q32 refer to the planning rounds in [`PLAN.md`](PLAN.md).
   exists to leak.
 - **README:** links were made absolute, because PyPI shows the README without the repo's other files, so
   relative links and the map image would break there.
+
+### D-32 · Interview prep stays private; tools and skills are public (step 12, 2026-12-18)
+- **Decision:** the STAR stories and interview Q&A live in `private/interview_prep.md` (and a rendered
+  `.html`), in a folder `.gitignore` keeps off GitHub. The tools, techniques, terminology and skills are
+  public in `docs/SKILLS.md`, also on the docs site.
+- **Why:** the user asked to see the interview material "just for me". The skills summary is useful to
+  anyone reading the portfolio.
+- **Changed from:** PLAN §5 / JOURNAL, which planned the interview material inside `JOURNAL.md`.

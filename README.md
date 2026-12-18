@@ -19,7 +19,7 @@ fails with a clear message. It doesn't invent any new geometry or projection mat
 ## Build progress
 
 ```
-██████████████████░░  92%   (11 of 12 steps done; next: step 12, wrap-up and interview notes)
+████████████████████  100%  (12 of 12 steps done: v0.1.0 released)
 ```
 
 Each of the 12 steps counts equally (about 8.3%). A step counts as done when its code, tests and bug hunt are finished.
@@ -37,7 +37,7 @@ Each of the 12 steps counts equally (about 8.3%). A step counts as done when its
 | 9 | Seattle example notebook | ✅ Done |
 | 10 | Docs website | ✅ Done: live at [faltunuw.github.io/pyography](https://faltunuw.github.io/pyography/) |
 | 11 | Release v0.1.0 to PyPI | ✅ Done: [pypi.org/project/pyography](https://pypi.org/project/pyography/) |
-| 12 | Wrap-up and interview notes | ⬜ |
+| 12 | Wrap-up and interview notes | ✅ Done |
 
 ## API (v0.1.0)
 
@@ -82,6 +82,7 @@ uv run --group docs mkdocs serve   # preview the docs site at http://127.0.0.1:8
 ## How this was built
 
 Developed with AI pair-programming (Claude Code); design decisions documented in [`docs/`](https://github.com/faltunUW/pyography/tree/main/docs).
+Tools, techniques and skills used: [`docs/SKILLS.md`](https://github.com/faltunUW/pyography/blob/main/docs/SKILLS.md).
 See [`docs/DECISIONS.md`](https://github.com/faltunUW/pyography/blob/main/docs/DECISIONS.md) for the reasoning behind each choice and
 [`docs/PLAN.md`](https://github.com/faltunUW/pyography/blob/main/docs/PLAN.md) for the full project plan.
 
