@@ -582,6 +582,12 @@ Source: **GitHub Actions**), and open <https://faltunuw.github.io/pyography/>.
 > Actions and merged the PR. On `main`, CI and Docs both passed and **Publish to GitHub Pages** succeeded:
 > the site is live at <https://faltunuw.github.io/pyography/>. The working branch was restarted from the new
 > `main`.
+> **B (in chat):** planted a one-letter typo in a home-page link: `api.md#pyography.geodesic_distnace`. On a
+> normal site that's a dead link nobody notices. `mkdocs build --strict` stopped with
+> `contains a link 'api.md#pyography.geodesic_distnace', but the doc 'api.md' does not contain an anchor`
+> and `Aborted with 1 warnings in strict mode!`, so the Docs workflow would have refused to publish.
+> Lesson: `--strict` plus `validation: anchors: warn` (D-30) turns docs mistakes into build failures,
+> the same way tests do for code. Fixed by restoring the link.
 
 ### Quiz: Step 10 (reference)
 
