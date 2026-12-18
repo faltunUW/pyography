@@ -203,3 +203,16 @@ Questions Q17–Q32 refer to the planning rounds in [`PLAN.md`](PLAN.md).
   from the default branch by default.
 - **Anchors:** headings use GitHub-style anchors (`pymdownx.slugs`), so the same `#step-4--…` links work on
   GitHub and on the site, and `validation: anchors: warn` makes a broken one fail the strict build.
+
+### D-31 · Releases start from a published GitHub Release, go to TestPyPI first, then PyPI (step 11, 2026-12-18)
+- **Decision:** `.github/workflows/release.yml` runs when the user **publishes a GitHub Release** (tag
+  `vX.Y.Z`). It checks the tag matches `pyproject.toml`, builds with `uv build`, runs `twine check --strict`,
+  tests the built wheel in a clean Python 3.11 environment, publishes to **TestPyPI**, then to **PyPI**, and
+  attaches the files to the release. Uploads use **trusted publishing** (OIDC), with separate GitHub
+  environments `testpypi` and `pypi`.
+- **Why:** a release is a deliberate human act, so a person clicks "Publish release"; everything after it is
+  automatic and repeatable. TestPyPI is a dress rehearsal: if anything is wrong, it fails there, before the
+  real index, where a version number can never be reused. Trusted publishing means no long-lived token
+  exists to leak.
+- **README:** links were made absolute, because PyPI shows the README without the repo's other files, so
+  relative links and the map image would break there.

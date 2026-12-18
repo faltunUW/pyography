@@ -17,7 +17,7 @@ fails with a clear message. It doesn't invent any new geometry or projection mat
 ## Build progress
 
 ```
-████████████████░░░░  83%   (10 of 12 steps done; next: step 11, release v0.1.0 to PyPI)
+█████████████████░░░  88%   (step 11 of 12: release workflow built; PyPI setup, release and bug hunt left)
 ```
 
 Each of the 12 steps counts equally (about 8.3%). A step counts as done when its code, tests and bug hunt are finished.
@@ -34,7 +34,7 @@ Each of the 12 steps counts equally (about 8.3%). A step counts as done when its
 | 8 | CI on GitHub Actions | ✅ Done |
 | 9 | Seattle example notebook | ✅ Done |
 | 10 | Docs website | ✅ Done: live at [faltunuw.github.io/pyography](https://faltunuw.github.io/pyography/) |
-| 11 | Release v0.1.0 to PyPI | ⬜ |
+| 11 | Release v0.1.0 to PyPI | 🔄 60%: workflow built and checked; PyPI setup, release and bug hunt left |
 | 12 | Wrap-up and interview notes | ⬜ |
 
 ## Planned API (v0.1.0)
@@ -50,11 +50,11 @@ Each of the 12 steps counts equally (about 8.3%). A step counts as done when its
 
 ## Example: Seattle neighborhoods
 
-[`examples/seattle_demo.ipynb`](examples/seattle_demo.ipynb) runs all six functions on the City of Seattle's
+[`examples/seattle_demo.ipynb`](https://github.com/faltunUW/pyography/blob/main/examples/seattle_demo.ipynb) runs all six functions on the City of Seattle's
 94 neighborhoods: it picks UTM zone 10N, measures areas that match the city's official values to within
 0.07%, finds distances and directions from Capitol Hill, and summarizes a messy GPS walk to Pike Place Market.
 
-![Seattle neighborhoods in UTM zone 10N, with a walk from Broadway to Pike-Market](docs/images/seattle_map.png)
+![Seattle neighborhoods in UTM zone 10N, with a walk from Broadway to Pike-Market](https://raw.githubusercontent.com/faltunUW/pyography/main/docs/images/seattle_map.png)
 
 To run it yourself:
 
@@ -79,10 +79,10 @@ uv run --group docs mkdocs serve   # preview the docs site at http://127.0.0.1:8
 
 ## How this was built
 
-Developed with AI pair-programming (Claude Code); design decisions documented in [`docs/`](docs/).
-See [`docs/DECISIONS.md`](docs/DECISIONS.md) for the reasoning behind each choice and
-[`docs/PLAN.md`](docs/PLAN.md) for the full project plan.
+Developed with AI pair-programming (Claude Code); design decisions documented in [`docs/`](https://github.com/faltunUW/pyography/tree/main/docs).
+See [`docs/DECISIONS.md`](https://github.com/faltunUW/pyography/blob/main/docs/DECISIONS.md) for the reasoning behind each choice and
+[`docs/PLAN.md`](https://github.com/faltunUW/pyography/blob/main/docs/PLAN.md) for the full project plan.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](https://github.com/faltunUW/pyography/blob/main/LICENSE)
